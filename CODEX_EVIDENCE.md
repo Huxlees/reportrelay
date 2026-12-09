@@ -24,7 +24,8 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 - `npm run check`, `npm run build`, and `dotnet build server --no-restore -warnaserror` passed.
 - `npm audit` reported zero known vulnerabilities after the Sharp update. The patched SQLite restore and warnings-as-errors build passed.
 - The OCR suite verified 12 of 12 numeric values across the two clean synthetic examples and five visible values in the obscured sample. It verified that the obscured platelet value remained empty and that approval was blocked. A manual-entry timing baseline and validation on real client reports remain unmeasured.
-- The local Windows x64 archive was generated with the runtime and bundled OCR. The project uses a separate public demo configuration for Render.
+- All six Playwright tests passed using pinned Chromium, covering the API and desktop and mobile browser flows.
+- `tools/smoke-package.ps1` verified the Windows x64 archive checksum, React entry page, bundled OCR, approval, SQLite persistence across process restart, and FHIR export. The project uses a separate public demo configuration for Render.
 
 ## Iterations
 
@@ -32,13 +33,13 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 | --- | --- | --- |
 | OCR misread the power-of-ten exponent in an early fixture unit. | Require recognition against supported unit formats, keep ambiguous units empty, and retain the original OCR text. Changed fixture typography to a valid, OCR-readable count unit. | Test requires supported values/units on the clean fixtures and rejects explicit approval with a damaged unit token. |
 | The first SQLite restore surfaced a native dependency advisory, and npm reported inherited Sharp decoder advisories. | Require dependency audit and a clean rebuild after upgrades. Use the newer SQLite bundle and patched Sharp. | Restore, build, npm audit, and image processing checks. |
-| The mobile test used label text where the browser exposed the correct combobox role. A later Edge run lost its browser context. | Use accessible-role locators and the pinned Chromium release for repeatable browser execution. | Full-suite results are recorded after the rerun. |
+| The mobile test used label text where the browser exposed the correct combobox role. A later Edge run lost its browser context. | Use accessible-role locators and the pinned Chromium release for repeatable browser execution. | Six of six checks passed on pinned Chromium. |
 
 ## Competition status
 
 The [official challenge](https://www.geeksforgeeks.org/build-with-codex-access-code) calls for a public GitHub repository with history and AGENTS.md, evidence across eight stages, and a live URL or runnable release. The submission window is one month from workshop attendance.
 
 - [x] Root AGENTS.md, task prompts, application, tests, and evidence pack.
-- [x] Windows runnable ZIP built.
+- [x] Windows runnable ZIP built and independently started from its extracted files.
 - [ ] Verify the public deployment and record its URL when hosting access is available.
 - [ ] Enter confirmed workshop attendance details and submit the official form as the participant.
