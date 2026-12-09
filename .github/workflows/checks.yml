@@ -33,10 +33,11 @@ jobs:
           path: test-results
       - run: docker build -t reportrelay:ci .
       - name: Smoke test the release container
+        shell: bash
         run: |
-          docker run --rm -d --name reportrelay-ci -p 127.0.0.1:5080:8080 reportrelay:ci
-          trap 'docker stop reportrelay-ci' EXIT
-          curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:5080/health
+          container=$(docker run --rm -d -p 127.0.0.1:5080:8080 reportrelay:ci)
+          trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs "$container" || true; fi; docker stop "$container" >/dev/null || true; exit "$status"' EXIT
+          curl -fsS --retry 12 --retry-all-errors --retry-delay 2 --max-time 3 http://127.0.0.1:5080/health
           curl -fsS -c /tmp/reportrelay-cookie -X POST -H 'X-ReportRelay: demo' http://127.0.0.1:5080/api/session
           curl -fsS -b /tmp/reportrelay-cookie -X POST -H 'X-ReportRelay: demo' http://127.0.0.1:5080/api/samples/clear \
             | jq -e '.report.rows[5].value == "252"'
