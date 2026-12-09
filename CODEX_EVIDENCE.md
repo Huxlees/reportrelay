@@ -11,7 +11,7 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 | Review | Inspected OCR output, package audit results, and a browser accessibility snapshot during diagnosis. | [Iteration log](#iterations) |
 | Document | Authored a judge walkthrough and practical HMIS sandbox mapping. | [Demo walkthrough](DEMO.md), [client guide](HEALTHCARE_AND_HMIS.md) |
 | Ship | Pushed the public source, verified a fast-forward-only pull, and published the tested Windows distribution with checksum and screenshots. | [GitHub repository](https://github.com/Huxlees/reportrelay), [public release](https://github.com/Huxlees/reportrelay/releases/tag/v1.0.1), [release procedure](DEPLOYMENT.md) |
-| Automate | Added locked builds, browser tests, and a Docker smoke check to run on changes. | [GitHub Actions workflow](.github/workflows/checks.yml) |
+| Automate | Added locked builds, browser tests, and a Docker smoke check to run on changes. | [GitHub Actions workflow](.github/workflows/checks.yml), [passing hosted run](https://github.com/Huxlees/reportrelay/actions/runs/48326004620) |
 
 ## Engineering choices
 
@@ -37,13 +37,14 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 | The mobile test used label text where the browser exposed the correct combobox role. A later Edge run lost its browser context. | Use accessible-role locators and the pinned Chromium release for repeatable browser execution. | Six of six checks passed on pinned Chromium. |
 | The first hosted CI runner used Ubuntu 26.04, which the pinned Playwright release does not support. | Pin the test job to Ubuntu 24.04 and keep the browser and runner compatible. | [First CI run](https://github.com/Huxlees/reportrelay/actions/runs/48323764186). |
 | The hosted browser detected horizontal overflow that the original Windows viewport missed. | Make the review controls wrap, contain table scrolling, and verify both 390 px and 320 px layouts. | Windows and the [hosted browser suite](https://github.com/Huxlees/reportrelay/actions/runs/48325363602) passed the updated tests. |
-| Docker forwarded the port before the .NET health endpoint was ready, and curl encountered a connection reset. | Retry startup connection errors and print container logs on failures. | [Initial container check](https://github.com/Huxlees/reportrelay/actions/runs/48325363602). |
+| Docker forwarded the port before the .NET health endpoint was ready, and curl encountered a connection reset. | Retry startup connection errors and print container logs on failures. | [Passing hosted run](https://github.com/Huxlees/reportrelay/actions/runs/48326004620). |
 
 ## Competition status
 
 The [official challenge](https://www.geeksforgeeks.org/build-with-codex-access-code) calls for a public GitHub repository with history and AGENTS.md, evidence across eight stages, and a live URL or runnable release. The submission window is one month from workshop attendance.
 
 - [x] Root AGENTS.md, task prompts, application, tests, and evidence pack.
-- [x] Windows runnable ZIP built and independently started from its extracted files.
+- [x] Windows runnable ZIP built, independently verified from its extracted files, and published with its SHA-256 checksum.
+- [x] GitHub Actions passed the build, browser and API suite, and Docker smoke check.
 - [ ] Verify the public deployment and record its URL when hosting access is available.
 - [ ] Enter confirmed workshop attendance details and submit the official form as the participant.
