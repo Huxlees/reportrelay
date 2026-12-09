@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: reportrelay
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "8080"
+      - key: Relay__SecureCookie
+        value: "true"

@@ -1,0 +1,42 @@
+name: Build and verify
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: npm ci
+      - run: dotnet restore server --locked-mode
+      - run: dotnet build server --no-restore -warnaserror
+      - run: npm run check
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures
+          path: test-results
+      - run: docker build -t reportrelay:ci .
+      - name: Smoke test the release container
+        run: |
+          docker run --rm -d --name reportrelay-ci -p 127.0.0.1:5080:8080 reportrelay:ci
+          trap 'docker stop reportrelay-ci' EXIT
+          curl -fsS --retry 10 --retry-delay 2 --retry-connrefused http://127.0.0.1:5080/health
+          curl -fsS -c /tmp/reportrelay-cookie -X POST -H 'X-ReportRelay: demo' http://127.0.0.1:5080/api/session
+          curl -fsS -b /tmp/reportrelay-cookie -X POST -H 'X-ReportRelay: demo' http://127.0.0.1:5080/api/samples/clear \
+            | jq -e '.report.rows[5].value == "252"'

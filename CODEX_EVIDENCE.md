@@ -1,0 +1,44 @@
+# ReportRelay Codex evidence pack
+
+Build log dated 9 December 2026. Codex worked from the participant's healthcare project request and existing ReportRelay concept. The session identifies the model family as GPT-6. Exact model variant and reasoning-effort settings were not visible in the work record.
+
+| Stage | Codex capability and why it fit | Evidence |
+| --- | --- | --- |
+| Understand | Workspace inspection and source research grounded the intake problem in a concrete document-to-chart handoff. | [Healthcare rationale and evaluation](HEALTHCARE_AND_HMIS.md) |
+| Plan | Structured decomposition converted the requested framework into 13 phase-specific engineering prompts with failure cases and outputs. | [Task catalog](TASKS.md), [reusable prompt](task_template.md), [architecture](ARCHITECTURE.md) |
+| Build | Source editing and package restoration implemented a single-origin .NET 10, React, SQLite, and local OCR application. | [Server](server), [web](web), [fixtures](fixtures), Git history |
+| Test | Command execution and real browser/API checks exercised the image-to-export path and its failure cases. | [Test suite](tests/workflow.spec.ts), local check results below |
+| Review | Inspected OCR output, package audit results, and a browser accessibility snapshot during diagnosis. | [Iteration log](#iterations) |
+| Document | Authored a judge walkthrough and practical HMIS sandbox mapping. | [Demo walkthrough](DEMO.md), [client guide](HEALTHCARE_AND_HMIS.md) |
+| Ship | Produced a self-contained Windows distribution and created the challenge's public GitHub repository. | [GitHub repository](https://github.com/Huxlees/reportrelay), [release procedure](DEPLOYMENT.md) |
+| Automate | Added locked builds, browser tests, and a Docker smoke check to run on changes. | [GitHub Actions workflow](.github/workflows/checks.yml) |
+
+## Engineering choices
+
+- The participant requested .NET, React, and either MSSQL or SQLite. SQLite supports a self-contained runnable release. ASP.NET Core 10 is the supported LTS runtime used here.
+- The existing ReportRelay concept was selected from the workspace. Local OCR and bundled English data avoid external keys and keep the demonstration reproducible.
+- The release has a complete workflow within the supported CBC scope. The included vendor exchange uses approved downloads. Client-specific HMIS import and identity integration are pilot work.
+
+## Local verification
+
+- `npm run check`, `npm run build`, and `dotnet build server --no-restore -warnaserror` passed.
+- `npm audit` reported zero known vulnerabilities after the Sharp update. The patched SQLite restore and warnings-as-errors build passed.
+- The OCR suite verified 12 of 12 numeric values across the two clean synthetic examples and five visible values in the obscured sample. It verified that the obscured platelet value remained empty and that approval was blocked. A manual-entry timing baseline and validation on real client reports remain unmeasured.
+- The local Windows x64 archive was generated with the runtime and bundled OCR. The project uses a separate public demo configuration for Render.
+
+## Iterations
+
+| Observation | Prompt adjustment and implementation | Verification |
+| --- | --- | --- |
+| OCR misread the power-of-ten exponent in an early fixture unit. | Require recognition against supported unit formats, keep ambiguous units empty, and retain the original OCR text. Changed fixture typography to a valid, OCR-readable count unit. | Test requires supported values/units on the clean fixtures and rejects explicit approval with a damaged unit token. |
+| The first SQLite restore surfaced a native dependency advisory, and npm reported inherited Sharp decoder advisories. | Require dependency audit and a clean rebuild after upgrades. Use the newer SQLite bundle and patched Sharp. | Restore, build, npm audit, and image processing checks. |
+| The mobile test used label text where the browser exposed the correct combobox role. A later Edge run lost its browser context. | Use accessible-role locators and the pinned Chromium release for repeatable browser execution. | Full-suite results are recorded after the rerun. |
+
+## Competition status
+
+The [official challenge](https://www.geeksforgeeks.org/build-with-codex-access-code) calls for a public GitHub repository with history and AGENTS.md, evidence across eight stages, and a live URL or runnable release. The submission window is one month from workshop attendance.
+
+- [x] Root AGENTS.md, task prompts, application, tests, and evidence pack.
+- [x] Windows runnable ZIP built.
+- [ ] Verify the public deployment and record its URL when hosting access is available.
+- [ ] Enter confirmed workshop attendance details and submit the official form as the participant.

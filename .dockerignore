@@ -1,0 +1,12 @@
+.git
+.github
+.dotnet*
+.nuget
+.data
+.env*
+node_modules
+**/bin
+**/obj
+server/wwwroot
+playwright-report
+test-results
