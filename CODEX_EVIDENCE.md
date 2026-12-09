@@ -26,6 +26,7 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 - The OCR suite verified 12 of 12 numeric values across the two clean synthetic examples and five visible values in the obscured sample. It verified that the obscured platelet value remained empty and that approval was blocked. A manual-entry timing baseline and validation on real client reports remain unmeasured.
 - All six Playwright tests passed using pinned Chromium, covering the API and desktop and mobile browser flows.
 - `tools/smoke-package.ps1` verified the Windows x64 archive checksum, React entry page, bundled OCR, approval, SQLite persistence across process restart, and FHIR export. The project uses a separate public demo configuration for Render.
+- The Linux Docker image built successfully and passed health, React entry, local OCR, approval, range comparison, and CSV smoke checks.
 
 ## Iterations
 
