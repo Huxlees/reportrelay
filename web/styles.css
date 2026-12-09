@@ -104,7 +104,10 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .workflow-card strong { display: block; font-size: .86rem; }
 .workflow-card small { color: var(--muted); font-size: .74rem; display: block; margin-top: 2px; }
 .workflow-arrow { color: #82a1ae; }
-.table-scroll { max-width: 100%; overflow-x: auto; }
+.table-scroll { position: relative; max-width: 100%; overflow-x: auto; }
+.report-table { min-width: 505px; }
+.report-table.compact { min-width: 405px; }
+.report-table td:first-child { min-width: 145px; }
 table { border-collapse: collapse; width: 100%; font-size: .85rem; }
 th { text-align: left; color: #53697b; font-weight: 665; }
 thead { background: #f6f8fb; }

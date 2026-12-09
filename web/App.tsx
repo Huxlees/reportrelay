@@ -200,7 +200,7 @@ function Overview({ data, busy, loadSample, openUpload, toInbox }: {
 }
 
 function ReportTable({ reports, patients, compact = false }: { reports: Summary[]; patients: Patient[]; compact?: boolean }) {
-  return <div className="table-scroll"><table>
+  return <div className="table-scroll"><table className={compact ? 'report-table compact' : 'report-table'}>
     <thead><tr><th>Report / patient</th><th>Status</th>{!compact && <th>Report date</th>}<th>Updated</th><th><span className="sr-only">Open</span></th></tr></thead>
     <tbody>{reports.map(report => <tr key={report.id}>
       <td><a className="file-link" href={reportLink(report.id)}><span className="sample-icon"><FileText size={18} /></span>
