@@ -10,7 +10,7 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 | Test | Command execution and real browser/API checks exercised the image-to-export path and its failure cases. | [Test suite](tests/workflow.spec.ts), local check results below |
 | Review | Inspected OCR output, package audit results, and a browser accessibility snapshot during diagnosis. | [Iteration log](#iterations) |
 | Document | Authored a judge walkthrough and practical HMIS sandbox mapping. | [Demo walkthrough](DEMO.md), [client guide](HEALTHCARE_AND_HMIS.md) |
-| Ship | Produced a self-contained Windows distribution and created the challenge's public GitHub repository. | [GitHub repository](https://github.com/Huxlees/reportrelay), [release procedure](DEPLOYMENT.md) |
+| Ship | Pushed the public source, verified a fast-forward-only pull, and published the tested Windows distribution with checksum and screenshots. | [GitHub repository](https://github.com/Huxlees/reportrelay), [public release](https://github.com/Huxlees/reportrelay/releases/tag/v1.0.0), [release procedure](DEPLOYMENT.md) |
 | Automate | Added locked builds, browser tests, and a Docker smoke check to run on changes. | [GitHub Actions workflow](.github/workflows/checks.yml) |
 
 ## Engineering choices
@@ -35,6 +35,7 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 | OCR misread the power-of-ten exponent in an early fixture unit. | Require recognition against supported unit formats, keep ambiguous units empty, and retain the original OCR text. Changed fixture typography to a valid, OCR-readable count unit. | Test requires supported values/units on the clean fixtures and rejects explicit approval with a damaged unit token. |
 | The first SQLite restore surfaced a native dependency advisory, and npm reported inherited Sharp decoder advisories. | Require dependency audit and a clean rebuild after upgrades. Use the newer SQLite bundle and patched Sharp. | Restore, build, npm audit, and image processing checks. |
 | The mobile test used label text where the browser exposed the correct combobox role. A later Edge run lost its browser context. | Use accessible-role locators and the pinned Chromium release for repeatable browser execution. | Six of six checks passed on pinned Chromium. |
+| The first hosted CI runner used Ubuntu 26.04, which the pinned Playwright release does not support. | Pin the test job to Ubuntu 24.04 and keep the browser and runner compatible. | [First CI run](https://github.com/Huxlees/reportrelay/actions/runs/48323764186). |
 
 ## Competition status
 

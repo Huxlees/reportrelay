@@ -6,6 +6,8 @@ ReportRelay is a complete synthetic demonstration of the CBC intake workflow. St
 
 ## Run locally
 
+For a self-contained Windows x64 build, download the [v1.0.0 release](https://github.com/Huxlees/reportrelay/releases/tag/v1.0.0), extract the ZIP, and run `Start-ReportRelay.cmd`.
+
 Requires [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download/dotnet/10.0) and Node.js 22.12 or later in the 22.x line. From the repository root:
 
 ```sh
