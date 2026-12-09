@@ -1,0 +1,13 @@
+node_modules/
+**/bin/
+**/obj/
+server/wwwroot/
+dist/
+.dotnet/
+.dotnet-install.ps1
+.data/
+.nuget/
+.env*
+playwright-report/
+test-results/
+*.log
