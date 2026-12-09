@@ -104,7 +104,7 @@ svg { flex-shrink: 0; vertical-align: middle; }
 .workflow-card strong { display: block; font-size: .86rem; }
 .workflow-card small { color: var(--muted); font-size: .74rem; display: block; margin-top: 2px; }
 .workflow-arrow { color: #82a1ae; }
-.table-scroll { overflow-x: auto; }
+.table-scroll { max-width: 100%; overflow-x: auto; }
 table { border-collapse: collapse; width: 100%; font-size: .85rem; }
 th { text-align: left; color: #53697b; font-weight: 665; }
 thead { background: #f6f8fb; }
@@ -181,8 +181,8 @@ label { font-size: .86rem; }
 .needs-input { background: #fff8e8; border-color: #e2b768; }
 .review-note { padding: 13px; border-top: 1px solid var(--line); }
 .attestation { margin: 0 13px 12px; }
-.review-actions { padding: 11px 13px; border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.review-actions > div { display: flex; gap: 6px; }
+.review-actions { padding: 11px 13px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.review-actions > div { display: flex; flex-wrap: wrap; gap: 6px; }
 .reject-link { color: #962d38; }
 .review-history { margin-top: 16px; }
 dialog { width: min(calc(100% - 24px), 490px); max-height: calc(100% - 24px); border: 1px solid var(--line); border-radius: 14px; padding: 0; color: var(--ink); box-shadow: 0 22px 70px #101e3655; }

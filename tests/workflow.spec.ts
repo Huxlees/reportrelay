@@ -155,6 +155,8 @@ test('mobile layout supports the intake dialog and navigation', async ({ page })
   await expect(page.getByRole('heading', { name: 'Aanya Rao · CBC report' })).toBeVisible();
   await expect(page.getByLabel('PLT value')).toHaveValue('252');
   await horizontalFit(page);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await horizontalFit(page);
   await page.getByRole('button', { name: 'Open navigation' }).click();
   await page.getByRole('link', { name: 'Report inbox' }).first().click();
   await expect(page.getByRole('heading', { name: 'Report inbox' })).toBeVisible();
@@ -162,6 +164,9 @@ test('mobile layout supports the intake dialog and navigation', async ({ page })
 });
 
 async function horizontalFit(page: Page) {
-  const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-  expect(fits).toBeTruthy();
+  const size = await page.evaluate(() => ({
+    viewport: innerWidth,
+    document: document.documentElement.scrollWidth,
+  }));
+  expect(size.document, 'Horizontal scrolling should be confined to the results table').toBeLessThanOrEqual(size.viewport);
 }
