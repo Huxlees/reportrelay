@@ -9,15 +9,15 @@
 <body>
   <h1>Synthetic CBC order</h1>
   <p id="order"></p>
-  <form data-facility-id="demo" data-panel-id="CBC" hidden>
+  <form data-facility-id="demo" data-panel-id="CBC" data-adapter="synthetic-cbc-v1" hidden>
     <p><label>White blood cells (K/UL) <input name="wbc" data-test-code="WBC" data-unit="K/UL" required></label></p>
     <p><label>Red blood cells (M/UL) <input name="rbc" data-test-code="RBC" data-unit="M/UL" required></label></p>
     <p><label>Hemoglobin (g/dL) <input name="hgb" data-test-code="HGB" data-unit="g/dL" required></label></p>
     <p><label>Hematocrit (%) <input name="hct" data-test-code="HCT" data-unit="%" required></label></p>
     <p><label>Mean corpuscular volume (fL) <input name="mcv" data-test-code="MCV" data-unit="fL" required></label></p>
     <p><label>Platelets (K/UL) <input name="plt" data-test-code="PLT" data-unit="K/UL" required></label></p>
-    <button type="button" id="fetch-demo-result">Fetch result</button>
-    <button>Save test order</button>
+    <button type="button" id="fetch-demo-result">Fill approved draft</button>
+    <button type="submit">Save test order</button>
     <output id="fetch-status" role="status"></output>
   </form>
   <p id="saved" role="status"></p>

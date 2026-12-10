@@ -35,7 +35,7 @@ try {
   const opened = browser.waitForEvent('page');
   await page.getByRole('link', { name: 'Open in HMIS demo' }).click();
   const hmis = await opened;
-  const fetch = hmis.getByRole('button', { name: 'Fetch result' })
+  const fetch = hmis.getByRole('button', { name: 'Fill approved draft' })
     .and(hmis.locator('[data-report-relay-extension]'));
   const hgb = hmis.getByRole('textbox', { name: 'Hemoglobin (g/dL)' });
   const mcv = hmis.getByRole('textbox', { name: 'Mean corpuscular volume (fL)' });
@@ -48,7 +48,7 @@ try {
   await fetch.click();
   await expect(hgb).toHaveValue('14.1');
   await expect(mcv).toHaveValue('90');
-  await expect(hmis.getByText('Values filled.')).toBeVisible();
+  await expect(hmis.getByText('Draft verified — awaiting staff save.')).toBeVisible();
   await hmis.reload();
   await expect(hgb).toHaveValue('');
 
@@ -60,7 +60,7 @@ try {
   await expect(hgb).toHaveValue('14.1');
   await expect(mcv).toHaveValue('90');
   await fetch.click();
-  await expect(hmis.getByText('The mapped values already match.')).toBeVisible();
+  await expect(hmis.getByText('Draft verified — awaiting staff save.')).toBeVisible();
   console.log('HMIS extension smoke passed: approval and workspace access, launch, conflict, fill, save and reopen.');
 } finally {
   await browser.close();

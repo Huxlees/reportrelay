@@ -9,6 +9,7 @@ export type Source = { number: number; name: string; mime: string; sha256: strin
 export type Summary = {
   id: string; patientId: string; status: Status; reportDate: string; updatedAt: string; createdAt: string;
   source: string; panelName: string; panelId: string; issues: number;
+  fillStatus?: 'in_progress' | 'draft_verified' | 'blocked' | 'partial_fill' | 'unverified' | null;
   results: (Pick<Row, 'code' | 'unit' | 'value'> & { flag: string; name: string })[] | null; audit: Audit[];
 };
 export type Report = Omit<Summary, 'source' | 'panelName' | 'panelId' | 'issues' | 'results'> & {

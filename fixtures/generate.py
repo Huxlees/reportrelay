@@ -58,7 +58,47 @@ def make(filename, alternate=False, obscured=False):
     image.save(DESTINATION / filename, optimize=True)
 
 
+def make_panels():
+    panels = [
+        ("thyroid-panel.png", "Thyroid Panel", "Isha Nair / RR-1003", [
+            ("TSH", "2.14", "mIU/L", "0.40 - 4.20"),
+            ("Free T4", "1.23", "ng/dL", "0.80 - 1.80"),
+            ("Free T3", "3.1", "pg/mL", "2.3 - 4.2"),
+        ]),
+        ("lipid-panel.png", "Lipid Panel", "Kabir Shah / RR-1004", [
+            ("Total cholesterol", "182", "mg/dL", "120 - 199"),
+            ("HDL cholesterol", "54", "mg/dL", "40 - 75"),
+            ("LDL cholesterol", "106", "mg/dL", "50 - 129"),
+            ("Triglycerides", "110", "mg/dL", "40 - 149"),
+        ]),
+        ("glucose-a1c.png", "Glucose and HbA1c", "Meera Sen / RR-1005", [
+            ("Fasting glucose", "94", "mg/dL", "70 - 99"),
+            ("Glycated hemoglobin", "5.4", "%", "4.0 - 5.6"),
+        ]),
+    ]
+    for filename, title, patient, rows in panels:
+        image = Image.new("RGB", (1250, 900), "#ffffff")
+        draw = ImageDraw.Draw(image)
+        draw.rectangle((0, 0, 1250, 20), fill="#146566")
+        draw.text((88, 75), "CEDAR LABORATORY", font=font(36, True), fill="#17293e")
+        draw.text((88, 133), "SYNTHETIC TRAINING FIXTURE", font=font(20, True), fill="#146566")
+        draw.text((88, 220), title, font=font(44, True), fill="#17293e")
+        draw.text((88, 303), f"Patient: {patient}", font=font(27), fill="#17293e")
+        draw.text((88, 351), "Report date: 2026-08-26", font=font(27, mono=True), fill="#17293e")
+        draw.rectangle((76, 427, 1174, 478), fill="#eaf4f3")
+        row_font = font(30, mono=True)
+        header = f"{'TEST':<21} {'VALUE':<7} {'UNIT':<8} PRINTED RANGE"
+        draw.text((88, 437), header, font=row_font, fill="#146566")
+        for index, (name, value, unit, interval) in enumerate(rows):
+            y = 502 + index * 56
+            draw.text((88, y), f"{name:<21} {value:<7} {unit:<8} {interval}", font=row_font, fill="#17293e")
+            draw.line((88, y + 42, 1162, y + 42), fill="#dce7ea")
+        draw.text((88, 812), "Demo only. All names and values are synthetic.", font=font(25), fill="#146566")
+        image.save(DESTINATION / filename, optimize=True)
+
+
 if __name__ == "__main__":
     make("northstar-cbc.png")
     make("riverbend-cbc.png", alternate=True)
     make("northstar-obscured.png", obscured=True)
+    make_panels()

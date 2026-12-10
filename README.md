@@ -31,7 +31,7 @@ Open [http://127.0.0.1:5077](http://127.0.0.1:5077). The first request starts an
 4. Load and approve **Riverbend CBC** to demonstrate the alternate layout and an outside-range value.
 5. Find the approved values in **Patient timeline**. Download a CSV or FHIR R4 collection from **HMIS exchange**. Inspect the approval history and original photo.
 
-The bundled workflow handles one JPEG or PNG page and exercises six CBC results across two synthetic layouts. The range label compares a result with the interval printed on its own report. Demo output uses synthetic records for workflow testing.
+The bundled samples also include **Thyroid panel**, **Lipid panel**, and **Glucose and HbA1c** under **Start with a sample**. Each opens a synthetic source image, runs OCR, and uses the same review, approval, timeline, CSV, and FHIR workflow. The range label compares a result with the interval printed on its own report.
 
 ## Use a local HMIS lab catalog
 
@@ -58,7 +58,12 @@ $env:Relay__EnableHmisDemo = 'true'
 npm run serve
 ```
 
-Approve a synthetic CBC report, open **HMIS exchange**, and click **Open in HMIS demo**. In the new tab, click **Fetch result**, review the six values, and save. Reload the tab to verify the synthetic save. The synthetic page includes a built-in fetch button for the in-app browser. To try the extension path in Chrome, open `chrome://extensions`, enable **Developer mode**, and use **Load unpacked** to load the `extension/` folder.
+1. Open and approve **Riverbend CBC** or **Northstar CBC** after checking its patient and six values.
+2. Go to **HMIS exchange** and select **Open in HMIS demo** beside the approved CBC.
+3. In the new tab, select **Fill approved draft**. A verified receipt means all six current values matched. A conflict blocks all writes and a mid-fill problem identifies the partial draft for staff review.
+4. Check the displayed values, click **Save test order**, and reload the tab. The page displays **Previously saved test order loaded** when the synthetic save persisted.
+
+The synthetic page includes its own **Fill approved draft** button for the public and local demos. To exercise the installed extension in Chrome, open `chrome://extensions`, enable **Developer mode**, and use **Load unpacked** to load the `extension/` folder.
 
 Run the automated checks in a separate terminal while the opt-in server is running. Set `RELAY_HMIS_DEMO_URL` if using a different loopback port.
 
@@ -68,7 +73,7 @@ node --test extension/result-fill.test.mjs
 node tools/smoke-hmis-extension.mjs
 ```
 
-See [T15](task_templates/T15-hmis-browser-entry.md) for vendor adapter and sandbox acceptance criteria.
+Playwright runs the automated smoke test. The Chrome extension performs assisted entry in the browser. The synthetic draft adapter supports CBC. The [T15 plan](task_templates/T15-hmis-browser-entry.md) tracks the remaining vendor order association, staff authorization, and vendor sandbox work.
 
 ## Verify
 

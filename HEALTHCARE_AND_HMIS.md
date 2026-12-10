@@ -33,8 +33,8 @@ Use the same labeled synthetic reports for manual entry and assisted review. Alt
 
 ## Browser-assisted vendor entry
 
-[T15](task_templates/T15-hmis-browser-entry.md) covers sites where the vendor cannot call the exchange or accept an import. In the planned workflow, staff launch the vendor lab page from ReportRelay, fetch the approved result with a Chrome extension, and save through the vendor's existing form. The extension fills only a verified order and mapped tests.
+For the planned first pilot, staff confirm the facility, exact order or specimen, patient, and CBC panel during review. After approval, they open the vendor's lab page from ReportRelay and choose **Fill approved draft** in the Chrome extension. The extension checks the order and units, preserves existing values, and verifies the draft on screen. Staff review the result and click Save or Sign off through the vendor's form. ReportRelay records the fill outcome.
 
-Pilot with a synthetic test order on an approved vendor sandbox. Confirm the facility, patient and order identifiers, analyte codes and units, working login, and the permissions for browser deployment. Verify normal save and reopen, repeated fetch, existing values and corrected results. Track form changes so a vendor update can be revalidated before assisted entry resumes.
+Start with one facility's approved vendor sandbox and a synthetic CBC order. Confirm the order identifiers, analyte mappings, units, staff authorization and extension deployment. Observe what the form does on typing and blur, then have staff save and reopen the order to verify what persisted. Exercise conflicting values, interrupted fills, and the vendor's correction workflow before using the adapter outside the sandbox.
 
-The local demo now fetches the approved result from ReportRelay and verifies the existing workspace session. Its synthetic order ID is the report UUID. The vendor pilot needs its own external order association and staff authorization.
+The synthetic demo uses the ReportRelay UUID as the order ID and the demo workspace session to claim jobs. It demonstrates CBC DOM verification and staff-controlled Save. External order association, named staff authorization, and the vendor-specific adapter are tracked in [T15](task_templates/T15-hmis-browser-entry.md).

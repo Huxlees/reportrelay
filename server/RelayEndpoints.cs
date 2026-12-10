@@ -10,39 +10,22 @@ public static class RelayEndpoints
     private const string Approved = "approved";
     private const string Rejected = "rejected";
 
-    private static readonly Dictionary<string, (string Name, string Patient)> Samples = new()
+    private static readonly Dictionary<string, (string Name, string Patient, string Panel)> Samples = new()
     {
-        ["clear"] = ("northstar-cbc.png", "RR-1001"),
-        ["alternate"] = ("riverbend-cbc.png", "RR-1002"),
-        ["obscured"] = ("northstar-obscured.png", "RR-1001")
+        ["clear"] = ("northstar-cbc.png", "RR-1001", ""),
+        ["alternate"] = ("riverbend-cbc.png", "RR-1002", ""),
+        ["obscured"] = ("northstar-obscured.png", "RR-1001", ""),
+        ["thyroid"] = ("thyroid-panel.png", "RR-1003", "demo-thyroid"),
+        ["lipid"] = ("lipid-panel.png", "RR-1004", "demo-lipid"),
+        ["glucose"] = ("glucose-a1c.png", "RR-1005", "demo-glucose")
     };
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/workspace", (HttpContext context, RelayStore store, LabCatalog catalog, IConfiguration config) => Results.Ok(new
-        {
-            hmisDemoEnabled = HmisDemoEnabled(context, config),
-            patients = Panel.Patients,
-            tests = Panel.Tests.Select(row => new { row.Code, row.Name }),
-            panels = catalog.Panels.Select(panel => new { panel.Id, panel.Name, panel.Group, panel.Category, panel.Template, count = panel.Fields.Length }),
-            catalogRows = catalog.InputRows,
-            unlabeledRows = catalog.UnlabeledRows,
-            reports = store.List(Space(context)).Select(report => new
-            {
-                report.Id, report.PatientId, report.Status, report.ReportDate, report.CreatedAt, report.UpdatedAt,
-                source = report.Sources[^1].Name, audit = report.Audit, panelName = report.Definition?.Name ?? "CBC",
-                panelId = report.Definition?.Id ?? "CBC",
-                issues = report.Rows.Count(row => !Panel.IsComplete(row, report.Definition)),
-                results = report.Status == Approved
-                    ? report.Rows.Where(row => !row.Omitted).Select(row => new
-                    {
-                        row.Code, row.Value, row.Unit, name = Panel.Label(row.Code, report.Definition),
-                        flag = Panel.Flag(row, report.Definition)
-                    })
-                    : null
-            })
-        }));
+        api.MapGet("/workspace", Workspace);
         api.MapGet("/hmis/demo/orders/{id:guid}/result", HmisDemoResult);
+        api.MapPost("/hmis/demo/orders/{id:guid}/claim", ClaimDemoFill);
+        api.MapPut("/hmis/demo/orders/{id:guid}/attempts/{attempt:guid}", RecordDemoFill);
         api.MapDelete("/reports", (HttpContext context, RelayStore store, OcrJobs jobs) =>
             jobs.ClearWorkspace(Space(context), () => store.Clear(Space(context))));
         api.MapGet("/ocr/{id:guid}", (HttpContext context, OcrJobs jobs, Guid id) => jobs.Get(Space(context), id));
@@ -59,11 +42,43 @@ public static class RelayEndpoints
         api.MapGet("/reports/{id:guid}/export/{format}", Export);
     }
 
+    private static IResult Workspace(HttpContext context, RelayStore store, LabCatalog catalog, IConfiguration config)
+    {
+        var space = Space(context);
+        var hmisDemoEnabled = HmisDemoEnabled(context, config);
+        var states = hmisDemoEnabled ? store.FillStates(space, DateTimeOffset.UtcNow) : [];
+        return Results.Ok(new
+        {
+            hmisDemoEnabled,
+            patients = Panel.Patients,
+            tests = Panel.Tests.Select(row => new { row.Code, row.Name }),
+            panels = catalog.Panels.Concat(DemoSamples.Panels).Select(panel => new { panel.Id, panel.Name, panel.Group, panel.Category, panel.Template, count = panel.Fields.Length }),
+            catalogRows = catalog.InputRows,
+            unlabeledRows = catalog.UnlabeledRows,
+            reports = store.List(space).Select(report => new
+            {
+                report.Id, report.PatientId, report.Status, report.ReportDate, report.CreatedAt, report.UpdatedAt,
+                source = report.Sources[^1].Name, audit = report.Audit, panelName = report.Definition?.Name ?? "CBC",
+                panelId = report.Definition?.Id ?? "CBC",
+                fillStatus = states.GetValueOrDefault(report.Id),
+                issues = report.Rows.Count(row => !Panel.IsComplete(row, report.Definition)),
+                results = report.Status == Approved
+                    ? report.Rows.Where(row => !row.Omitted).Select(row => new
+                    {
+                        row.Code, row.Value, row.Unit, name = Panel.Label(row.Code, report.Definition),
+                        flag = Panel.Flag(row, report.Definition)
+                    })
+                    : null
+            })
+        });
+    }
+
     private static bool HmisDemoEnabled(HttpContext context, IConfiguration config) =>
-        config.GetValue<bool>("Relay:EnableHmisDemo") &&
-        context.Request.Host.Host == "127.0.0.1" &&
+        (config.GetValue<bool>("Relay:EnableHmisDemo") && context.Request.Host.Host == "127.0.0.1" &&
         context.Connection.RemoteIpAddress is { } address &&
-        System.Net.IPAddress.IsLoopback(address);
+        System.Net.IPAddress.IsLoopback(address)) ||
+        (config.GetValue<bool>("Relay:SecureCookie") && config["Relay:HostedHmisDemoHost"] is { Length: > 0 } host &&
+         context.Request.Host.Host.Equals(host, StringComparison.OrdinalIgnoreCase));
 
     private static IResult HmisDemoResult(HttpContext context, RelayStore store, IConfiguration config, Guid id)
     {
@@ -71,17 +86,48 @@ public static class RelayEndpoints
             store.Find(Space(context), id) is not { Status: Approved, Definition: null } report)
             return Missing();
 
-        return Results.Ok(new
+        return Results.Ok(FillPayload.From(report));
+    }
+
+    private static IResult ClaimDemoFill(HttpContext context, RelayStore store, IConfiguration config, Guid id, FillClaimInput input)
+    {
+        if (!HmisDemoEnabled(context, config)) return Missing();
+        var (claim, error) = store.ClaimFill(Space(context), id, input, DateTimeOffset.UtcNow);
+        return error switch
         {
-            facilityId = "demo",
-            orderId = report.Id,
-            reportId = report.Id,
-            report.PatientId,
-            panelId = "CBC",
-            report.Revision,
-            report.Status,
-            rows = report.Rows.Where(row => !row.Omitted).Select(row => new { row.Code, row.Value, row.Unit })
-        });
+            null => Results.Ok(claim),
+            "missing" => Missing(),
+            "active" => Problem(409, "A draft-fill attempt is active. Wait for it to finish before checking the draft again."),
+            "context" => Problem(409, "The approved report does not match this order, patient, and panel."),
+            "limit" => Problem(409, "This synthetic order has reached its draft-fill attempt limit."),
+            _ => Problem(409, "The approved payload could not be verified.")
+        };
+    }
+
+    private static IResult RecordDemoFill(HttpContext context, RelayStore store, IConfiguration config, Guid id, Guid attempt,
+        FillReceiptInput receipt)
+    {
+        if (!HmisDemoEnabled(context, config)) return Missing();
+        var expected = Panel.Codes(null);
+        if (receipt.Fields is not { } fields || fields.Length > expected.Length ||
+            fields.Any(field => field is null || !expected.Contains(field.Code) ||
+                field.Outcome is not ("matched" or "already_synced" or "mismatched" or "conflict")) ||
+            fields.Select(field => field.Code).Distinct().Count() != fields.Length)
+            return Problem(400, "The draft receipt is invalid.");
+        var valid = receipt.Status switch
+        {
+            "draft_verified" => receipt.Reason is null && fields.Length == expected.Length &&
+                                fields.All(field => field.Outcome is "matched" or "already_synced"),
+            "blocked" or "partial_fill" => receipt.Reason is "context" or "mapping" or "conflict" or "integrity" or "readback" or "interrupted",
+            _ => false
+        };
+        if (!valid) return Problem(400, "The draft receipt is invalid.");
+        return store.RecordFill(Space(context), id, attempt, receipt, DateTimeOffset.UtcNow) switch
+        {
+            null => Results.NoContent(),
+            "missing" => Missing(),
+            _ => Problem(409, "This draft-fill attempt is closed.")
+        };
     }
 
     private static string Space(HttpContext context) => (string)context.Items["space"]!;
@@ -116,7 +162,7 @@ public static class RelayEndpoints
         if (form["synthetic"] != "true") return Problem(400, "Confirm that the file contains synthetic information only.");
         if (Panel.CleanPatient(form["patientId"]) is not { } patient) return Problem(400, "Select the patient for this report.");
         var panelId = form["panelId"].ToString();
-        var definition = catalog.Find(panelId);
+        var definition = catalog.Find(panelId) ?? DemoSamples.Find(panelId);
         if (panelId.Length > 0 && panelId != LabCatalog.Cbc && definition is null)
             return Problem(400, "Select a report type from the current catalog.");
         var file = form.Files[0];
@@ -135,7 +181,7 @@ public static class RelayEndpoints
         if (!File.Exists(path)) return Problem(503, "The bundled sample image is unavailable.");
         var bytes = await File.ReadAllBytesAsync(path, context.RequestAborted);
         var space = Space(context);
-        return await RunOcr(context, jobs, token => Create(space, store, ocr, sample.Name, sample.Patient, bytes, null, token));
+        return await RunOcr(context, jobs, token => Create(space, store, ocr, sample.Name, sample.Patient, bytes, DemoSamples.Find(sample.Panel), token));
     }
 
     private static async Task<IResult> Create(string space, RelayStore store, LocalOcr ocr, string name,
@@ -165,13 +211,13 @@ public static class RelayEndpoints
             ? Results.Ok(new { report, existing = true })
             : Problem(409, "This image is already associated with a different patient or report type. Open it from the inbox.");
 
-    private static IResult Save(HttpContext context, RelayStore store, Guid id, ReviewInput input) =>
-        ReviewReport(context, store, id, input, false);
+    private static IResult Save(HttpContext context, RelayStore store, IConfiguration config, Guid id, ReviewInput input) =>
+        ReviewReport(context, store, config, id, input, false);
 
-    private static IResult Approve(HttpContext context, RelayStore store, Guid id, ReviewInput input) =>
-        ReviewReport(context, store, id, input, true);
+    private static IResult Approve(HttpContext context, RelayStore store, IConfiguration config, Guid id, ReviewInput input) =>
+        ReviewReport(context, store, config, id, input, true);
 
-    private static IResult ReviewReport(HttpContext context, RelayStore store, Guid id, ReviewInput input, bool approve)
+    private static IResult ReviewReport(HttpContext context, RelayStore store, IConfiguration config, Guid id, ReviewInput input, bool approve)
     {
         var space = Space(context);
         if (store.Find(space, id) is not { } report) return Missing();
@@ -207,7 +253,8 @@ public static class RelayEndpoints
             PatientId = patient, ReportDate = date, Rows = rows, Note = input.Note?.Trim() ?? "",
             ApprovedAt = approve ? DateTimeOffset.UtcNow : null
         };
-        return Changed(store.Update(space, updated, input.Revision), updated);
+        var queueFill = approve && definition is null && HmisDemoEnabled(context, config);
+        return Changed(store.Update(space, updated, input.Revision, queueFill: queueFill), updated);
     }
 
     private static IResult Reject(HttpContext context, RelayStore store, Guid id, ActionInput input)

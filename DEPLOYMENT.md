@@ -8,6 +8,8 @@ The [public demo](https://reportrelay.onrender.com/) runs on a Free Docker web s
 
 To reproduce it, create a Free Docker Web Service from the public repository URL with those settings. Deploy manually when updating a public repository URL service. If using a connected Git provider to create a Blueprint, `render.yaml` specifies the same configuration. [Render deployment behavior](https://render.com/docs/deploys)
 
+To enable the synthetic CBC draft demo on this service, set `Relay__HostedHmisDemoHost=reportrelay.onrender.com` with secure cookies enabled. Deploy the verified commit, then check `/health`, open and approve a bundled non-CBC sample, and complete the synthetic CBC fill, explicit Save, and reload from **HMIS exchange**. The Docker release keeps the draft API disabled when the hosted setting is absent.
+
 The container uses `/data` for SQLite and demo cookie keys. A private self-hosted deployment can mount a persistent volume there. Keep the public service on synthetic data. The client pilot controls are described in [the HMIS guide](HEALTHCARE_AND_HMIS.md).
 
 ## Windows release

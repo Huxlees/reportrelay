@@ -4,7 +4,7 @@ using Microsoft.Data.Sqlite;
 
 namespace ReportRelay;
 
-public sealed class RelayStore
+public sealed partial class RelayStore
 {
     private readonly string connectionString;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -41,7 +41,8 @@ public sealed class RelayStore
                 """);
             schema.ExecuteNonQuery();
         }
-        else if (current != 1) throw new InvalidOperationException("Unsupported ReportRelay database version.");
+        if (current is 0 or 1) MigrateFillJobs(connection, migration);
+        else if (current != 2) throw new InvalidOperationException("Unsupported ReportRelay database version.");
         migration.Commit();
     }
 
@@ -146,7 +147,7 @@ public sealed class RelayStore
         return (report, false);
     }
 
-    public string? Update(string space, Report report, int expected, byte[]? image = null)
+    public string? Update(string space, Report report, int expected, byte[]? image = null, bool queueFill = false)
     {
         using var db = Open();
         using var transaction = db.BeginTransaction();
@@ -165,6 +166,7 @@ public sealed class RelayStore
             ("$json", JsonSerializer.Serialize(report, Json)));
         if (update.ExecuteNonQuery() != 1) return "stale";
         if (image is not null) InsertSource(db, transaction, space, report.Id, report.Sources[^1], image);
+        if (queueFill) InsertFillJob(db, transaction, report);
         transaction.Commit();
         return null;
     }

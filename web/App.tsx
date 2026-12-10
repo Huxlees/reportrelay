@@ -22,6 +22,9 @@ const samples = [
   { id: 'clear', name: 'Northstar CBC', desc: 'Clean scan · Aanya Rao', icon: FileText },
   { id: 'alternate', name: 'Riverbend CBC', desc: 'Alternate layout · Dev Mehta', icon: FileText },
   { id: 'obscured', name: 'Obscured CBC', desc: 'Missing value · Aanya Rao', icon: FileImage },
+  { id: 'thyroid', name: 'Thyroid panel', desc: 'TSH, Free T4 and Free T3 · Isha Nair', icon: FileText },
+  { id: 'lipid', name: 'Lipid panel', desc: 'Cholesterol and triglycerides · Kabir Shah', icon: FileText },
+  { id: 'glucose', name: 'Glucose and HbA1c', desc: 'Fasting glucose and HbA1c · Meera Sen', icon: FileText },
 ];
 const empty: Workspace = { patients: [], tests: [], reports: [], panels: [], catalogRows: 0, unlabeledRows: 0, hmisDemoEnabled: false };
 
@@ -72,6 +75,13 @@ export function App() {
     window.addEventListener('hashchange', change);
     return () => window.removeEventListener('hashchange', change);
   }, []);
+  useEffect(() => {
+    if (!data.hmisDemoEnabled || page.view !== 'exchange' || page.reportId) return;
+    const update = () => void api<Workspace>('/workspace').then(setData).catch(() => {});
+    update();
+    window.addEventListener('focus', update);
+    return () => window.removeEventListener('focus', update);
+  }, [data.hmisDemoEnabled, page.view, page.reportId]);
 
   async function create(path: string, body?: FormData) {
     const response = await requestOcr<{ report: { id: string }; existing: boolean }>(path, { method: 'POST', body });
@@ -276,6 +286,11 @@ export function Downloads({ id }: { id: string }) {
   </div>;
 }
 
+const fillLabels = {
+  in_progress: 'Fill in progress', draft_verified: 'Draft verified · awaiting staff save',
+  blocked: 'Fill blocked', partial_fill: 'Partial fill · review required', unverified: 'Fill interrupted · recheck the draft',
+};
+
 function Exchange({ data }: { data: Workspace }) {
   const approved = data.reports.filter(report => report.status === 'approved');
   return <>
@@ -287,7 +302,8 @@ function Exchange({ data }: { data: Workspace }) {
         <a className="button secondary" href="#inbox">Open inbox <ArrowRight size={16} /></a></div> :
         <ul className="export-list">{approved.map(report => <li key={report.id}><a href={reportLink(report.id)} className="file-link">
           <span className="sample-icon"><FileText size={19} /></span><span><strong>{data.patients.find(item => item.id === report.patientId)?.name}</strong>
-          <small>{report.patientId} · {report.panelName} · {displayDate(report.reportDate)}</small></span></a>
+          <small>{report.patientId} · {report.panelName} · {displayDate(report.reportDate)}</small>
+          {report.fillStatus && <small>{fillLabels[report.fillStatus]}</small>}</span></a>
           {data.hmisDemoEnabled && report.panelId === 'CBC' && <a className="button secondary"
             href={`/hmis-demo.html#${new URLSearchParams({ order: report.id, patient: report.patientId })}`}
             target="_blank" rel="noopener noreferrer">Open in HMIS demo</a>}

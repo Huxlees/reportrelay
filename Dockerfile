@@ -4,7 +4,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY tsconfig.json vite.config.ts index.html hmis-demo.html ./
 COPY web ./web
-COPY extension/result-fill.mjs ./extension/result-fill.mjs
+COPY extension/result-fill.mjs extension/fill-draft.mjs ./extension/
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build

@@ -75,3 +75,14 @@ The [official challenge](https://www.geeksforgeeks.org/build-with-codex-access-c
 
 - The Docker build stage now includes the HMIS HTML entry point and its shared fill planner. CI runs the planner tests and checks that the release container serves the page while keeping HMIS result lookup disabled by default.
 - The .NET Release build with warnings as errors, TypeScript check, Vite build, eight Playwright workflow checks, three fill planner tests, and the local extension smoke test passed. The smoke test verified workspace isolation, approval, new-tab launch, conflict handling, explicit save, and reopen.
+
+### T15 vendor pilot planning
+
+- Codex documented the implementation sequence for the verified order link, immutable fill job, Chrome adapter and DOM read-back, and staff-controlled Save. The plan uses the existing extension as the workstation runner and Playwright for automated verification. The [T15 plan](task_templates/T15-hmis-browser-entry.md) lists acceptance checks and vendor sandbox inputs. This planning update adds documentation only. Vendor sandbox verification remains open.
+- `node --test extension/result-fill.test.mjs` passed all three existing planner tests during the documentation update.
+
+### T15 synthetic job implementation
+
+- Codex implemented the SQLite job and attempt migration, workspace-scoped claims and receipts, shared browser draft verification, and three new synthetic image fixtures for thyroid, lipids, and glucose/HbA1c. The runtime-provided model identifier and reasoning effort were unavailable.
+- A Release build with warnings as errors, `npm run check`, `npm run build`, and all three planner tests passed. The Playwright suite passed all 11 workflow tests against an isolated Release server. The installed-extension smoke test also passed through conflict handling, draft verification, staff Save, and reopen.
+- The HbA1c sample uses the printed label **Glycated hemoglobin** after OCR read the numeral in **HbA1c** as a letter. The tests assert the approved A1C value and FHIR entry count. The real-vendor adapter and sandbox checks remain open.

@@ -9,3 +9,5 @@ services:
         value: "8080"
       - key: Relay__SecureCookie
         value: "true"
+      - key: Relay__HostedHmisDemoHost
+        value: reportrelay.onrender.com
