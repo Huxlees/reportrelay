@@ -30,3 +30,11 @@ I chose external lab report intake because the clinic already has a patient reco
 ## How to measure the benefit
 
 Use the same labeled synthetic reports for manual entry and assisted review. Alternate the order across participants, measure from opening a photo to saving a verified record, and record total time, exact pre-review OCR matches, staff corrections, wrong-patient attempts, and final field errors. Include clean, alternative-layout, rotated, blurred, and obscured samples. Report sample size and failed extracts. Before rollout, repeat with an approved, representative dataset and compare reconciliation outcomes. This project measures the included fixtures through automated tests. It has no measured clinic time-saving claim.
+
+## Browser-assisted vendor entry
+
+[T15](task_templates/T15-hmis-browser-entry.md) covers sites where the vendor cannot call the exchange or accept an import. In the planned workflow, staff launch the vendor lab page from ReportRelay, fetch the approved result with a Chrome extension, and save through the vendor's existing form. The extension fills only a verified order and mapped tests.
+
+Pilot with a synthetic test order on an approved vendor sandbox. Confirm the facility, patient and order identifiers, analyte codes and units, working login, and the permissions for browser deployment. Verify normal save and reopen, repeated fetch, existing values and corrected results. Track form changes so a vendor update can be revalidated before assisted entry resumes.
+
+The local demo now fetches the approved result from ReportRelay and verifies the existing workspace session. Its synthetic order ID is the report UUID. The vendor pilot needs its own external order association and staff authorization.

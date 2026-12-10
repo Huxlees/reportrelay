@@ -48,6 +48,28 @@ Choose **Upload a photo**, select a demo patient, and search the report type by 
 
 For HMIS integration, map the CSV's `test_code` and `test_name` to your vendor's test identifiers in a sandbox. Imported field codes are derived from panel identity, field label, and order. They remain stable while those inputs stay the same. See [client rollout](HEALTHCARE_AND_HMIS.md) for the other mapping and validation steps.
 
+## Test browser-assisted HMIS entry
+
+The HMIS demo is opt-in and uses approved built-in CBC reports from the local ReportRelay workspace. Run the app with the demo enabled in PowerShell.
+
+```powershell
+npm run build
+$env:Relay__EnableHmisDemo = 'true'
+npm run serve
+```
+
+Approve a synthetic CBC report, open **HMIS exchange**, and click **Open in HMIS demo**. In the new tab, click **Fetch result**, review the six values, and save. Reload the tab to verify the synthetic save. The synthetic page includes a built-in fetch button for the in-app browser. To try the extension path in Chrome, open `chrome://extensions`, enable **Developer mode**, and use **Load unpacked** to load the `extension/` folder.
+
+Run the automated checks in a separate terminal while the opt-in server is running. Set `RELAY_HMIS_DEMO_URL` if using a different loopback port.
+
+```sh
+npx playwright install chromium
+node --test extension/result-fill.test.mjs
+node tools/smoke-hmis-extension.mjs
+```
+
+See [T15](task_templates/T15-hmis-browser-entry.md) for vendor adapter and sandbox acceptance criteria.
+
 ## Verify
 
 ```sh
@@ -76,3 +98,4 @@ Open [http://127.0.0.1:8080](http://127.0.0.1:8080). The [Render deployment guid
 - [Task prompt and delivery catalog](TASKS.md)
 - [Codex evidence and submission checklist](CODEX_EVIDENCE.md)
 - [Competition form fields](SUBMISSION.md)
+- [Browser-assisted HMIS integration task](task_templates/T15-hmis-browser-entry.md)

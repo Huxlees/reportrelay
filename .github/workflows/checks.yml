@@ -23,6 +23,7 @@ jobs:
       - run: dotnet restore server --locked-mode
       - run: dotnet build server --no-restore -warnaserror
       - run: npm run check
+      - run: node --test extension/result-fill.test.mjs
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm test
@@ -38,6 +39,9 @@ jobs:
           container=$(docker run --rm -d -p 127.0.0.1:5080:8080 reportrelay:ci)
           trap 'status=$?; if [ "$status" -ne 0 ]; then docker logs "$container" || true; fi; docker stop "$container" >/dev/null || true; exit "$status"' EXIT
           curl -fsS --retry 12 --retry-all-errors --retry-delay 2 --max-time 3 http://127.0.0.1:5080/health
+          curl -fsS http://127.0.0.1:5080/hmis-demo.html | grep -q 'id="fetch-demo-result"'
           curl -fsS -c /tmp/reportrelay-cookie -X POST -H 'X-ReportRelay: demo' http://127.0.0.1:5080/api/session
+          curl -fsS -b /tmp/reportrelay-cookie http://127.0.0.1:5080/api/workspace \
+            | jq -e '.hmisDemoEnabled == false'
           curl -fsS -b /tmp/reportrelay-cookie -X POST -H 'X-ReportRelay: demo' http://127.0.0.1:5080/api/samples/clear \
             | jq -e '.report.rows[5].value == "252"'

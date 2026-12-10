@@ -1,0 +1,10 @@
+{
+  "manifest_version": 3,
+  "name": "ReportRelay HMIS Entry (Synthetic Test)",
+  "version": "0.1.0",
+  "background": { "service_worker": "background.mjs", "type": "module" },
+  "content_scripts": [{
+    "matches": ["http://127.0.0.1/hmis-demo.html"],
+    "js": ["content.js"]
+  }]
+}

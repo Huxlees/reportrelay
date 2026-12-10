@@ -55,3 +55,23 @@ The [official challenge](https://www.geeksforgeeks.org/build-with-codex-access-c
 - [x] GitHub Actions passed the build, browser and API suite, and Docker smoke check.
 - [x] Deployed the Docker service to Render's free plan and verified the live site on 10 December 2026. The public checks covered health, React entry, HTTPS-only session cookies, OCR of the Riverbend sample, approval, CSV and FHIR R4 exports, and isolation from a second demo workspace. [Live demo](https://reportrelay.onrender.com/)
 - [ ] Enter confirmed workshop attendance details and submit the official form as the participant.
+
+## T15 browser-assisted HMIS entry
+
+- Codex implemented the synthetic Manifest V3 prototype and reusable fill planner. The runtime-provided model identifier and reasoning effort were unavailable. The new-tab workflow was selected as the default because the vendor's framing and sign-in behavior are unverified.
+- `node --test extension/result-fill.test.mjs` passed three tests covering exact matching, repeat fill, unapproved data, mismatches, duplicate mappings and conflicts.
+- `node tools/smoke-hmis-extension.mjs` passed with Playwright Chromium. Switching orders during fetch and entering a conflicting value both blocked filling. Fetch filled approved values without persisting them. Explicit save survived reload, and a repeat fetch left matching fields unchanged. The fixture server supplied synthetic data.
+- `npm run check`, `npm run build`, and the .NET Release build with warnings as errors passed. Playwright reported success for all eight existing workflow cases. T15 remains open for the ReportRelay launch and approved-result lookup, vendor field mapping, and sandbox save/reopen verification.
+
+### T15 connected synthetic workflow
+
+- Codex replaced the static approved-result fixture with a workspace-scoped ReportRelay response and added the opt-in **Open in HMIS demo** action. The demo uses the report UUID as its synthetic order ID and the same-origin session cookie for lookup. The runtime-provided model identifier and reasoning effort were unavailable.
+- `node tools/smoke-hmis-extension.mjs` passed against the running opt-in ReportRelay server in Chromium. The test approved a synthetic report through the UI and verified draft rejection, workspace isolation, launch in a new tab, conflict handling, fill, explicit save, reload, and repeat fetch.
+- TypeScript, Vite production build, .NET Release build with warnings as errors, and three fill planner tests passed. Vendor sandbox verification remains open.
+
+- Added a built-in synthetic-page fetch action for the in-app browser. After reloading the open order, the in-app browser showed all six approved CBC values and prompted for review and save. TypeScript and Vite builds passed.
+
+### T15 release verification
+
+- The Docker build stage now includes the HMIS HTML entry point and its shared fill planner. CI runs the planner tests and checks that the release container serves the page while keeping HMIS result lookup disabled by default.
+- The .NET Release build with warnings as errors, TypeScript check, Vite build, eight Playwright workflow checks, three fill planner tests, and the local extension smoke test passed. The smoke test verified workspace isolation, approval, new-tab launch, conflict handling, explicit save, and reopen.

@@ -8,16 +8,16 @@ export type Audit = { at: string; action: string; detail: string };
 export type Source = { number: number; name: string; mime: string; sha256: string; addedAt: string; ocrText?: string };
 export type Summary = {
   id: string; patientId: string; status: Status; reportDate: string; updatedAt: string; createdAt: string;
-  source: string; panelName: string; issues: number;
+  source: string; panelName: string; panelId: string; issues: number;
   results: (Pick<Row, 'code' | 'unit' | 'value'> & { flag: string; name: string })[] | null; audit: Audit[];
 };
-export type Report = Omit<Summary, 'source' | 'panelName' | 'issues' | 'results'> & {
+export type Report = Omit<Summary, 'source' | 'panelName' | 'panelId' | 'issues' | 'results'> & {
   revision: number; note: string; sources: Source[]; rows: Row[]; extracted: { text: string; date: string; rows: Row[] };
   approvedAt: string | null;
   definition?: (CatalogPanel & { fields: CatalogField[] }) | null;
 };
 export type Workspace = {
-  patients: Patient[]; tests: Test[]; reports: Summary[];
+  patients: Patient[]; tests: Test[]; reports: Summary[]; hmisDemoEnabled: boolean;
   panels: (CatalogPanel & { count: number })[]; catalogRows: number; unlabeledRows: number;
 };
 export type Details = { report: Report; flags: string[] };

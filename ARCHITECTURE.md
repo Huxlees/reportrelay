@@ -54,3 +54,34 @@ The browser holds a signed, HttpOnly, same-site cookie for a randomly generated 
 | GET | /api/reports/{id}/sources/{version} | Read a workspace-scoped source |
 | GET | /api/reports/{id}/export/{format} | Download approved CSV or FHIR R4 |
 | DELETE | /api/reports | Reset this demo workspace |
+
+## Browser-assisted HMIS entry (T15)
+
+The vendor workflow is designed to launch a configured lab page in a new tab. An installed Chrome extension fetches approved values from ReportRelay and fills a vendor-specific lab form for staff review. HMIS validates and saves the record under the staff member's session. Optional embedding requires vendor framing permission and a working sign-in flow.
+
+```mermaid
+sequenceDiagram
+    actor Staff
+    participant Relay as ReportRelay
+    participant Extension as Chrome extension
+    participant HMIS as Vendor lab form
+    Staff->>Relay: Open in HMIS
+    Relay-->>HMIS: Open configured lab page
+    Staff->>Extension: Fetch result for the open order
+    Extension->>Relay: Request approved result for facility and order
+    Relay-->>Extension: Approved revision and mapped results
+    Extension->>HMIS: Verify active order and fill mapped fields
+    Staff->>HMIS: Review and save
+```
+
+The lookup must require a verified facility/order association and authorized access. The extension checks patient, panel, tests and units before filling. Form values, raw reports and credentials stay out of extension logs. Retain report ID and revision for traceability. The current synthetic session is suitable for demo testing. Vendor rollout requires staff identity, facility authorization and a vendor-specific adapter. See [T15](task_templates/T15-hmis-browser-entry.md) for implementation and release criteria.
+
+### Implemented local workflow
+
+With `Relay__EnableHmisDemo=true` and a loopback request, the exchange offers **Open in HMIS demo** for approved built-in CBC reports. Each report UUID deterministically identifies its synthetic order. The order and synthetic patient identifier are carried in the URL fragment. The demo form stores explicit saves in the current tab for reload testing.
+
+The extension content script uses the same-origin, workspace-scoped `GET /api/hmis/demo/orders/{id}/result` route and the existing demo cookie. The route requires an approved built-in CBC report in the active workspace and returns the synthetic order, patient, panel, report revision, and included test values and units. The extension service worker plans edits. The content script rechecks the form snapshot before applying the plan.
+
+A vendor deployment still needs a verified external facility and order association, staff authorization, and a mapping for the vendor's form and save workflow.
+
+The synthetic page also offers a built-in Fetch result action for browsers without the extension. It uses the same approved-result endpoint and field matching logic. If the extension is present, its Fetch result action replaces the built-in action.

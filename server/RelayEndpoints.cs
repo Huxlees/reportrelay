@@ -19,8 +19,9 @@ public static class RelayEndpoints
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/workspace", (HttpContext context, RelayStore store, LabCatalog catalog) => Results.Ok(new
+        api.MapGet("/workspace", (HttpContext context, RelayStore store, LabCatalog catalog, IConfiguration config) => Results.Ok(new
         {
+            hmisDemoEnabled = HmisDemoEnabled(context, config),
             patients = Panel.Patients,
             tests = Panel.Tests.Select(row => new { row.Code, row.Name }),
             panels = catalog.Panels.Select(panel => new { panel.Id, panel.Name, panel.Group, panel.Category, panel.Template, count = panel.Fields.Length }),
@@ -30,6 +31,7 @@ public static class RelayEndpoints
             {
                 report.Id, report.PatientId, report.Status, report.ReportDate, report.CreatedAt, report.UpdatedAt,
                 source = report.Sources[^1].Name, audit = report.Audit, panelName = report.Definition?.Name ?? "CBC",
+                panelId = report.Definition?.Id ?? "CBC",
                 issues = report.Rows.Count(row => !Panel.IsComplete(row, report.Definition)),
                 results = report.Status == Approved
                     ? report.Rows.Where(row => !row.Omitted).Select(row => new
@@ -40,6 +42,7 @@ public static class RelayEndpoints
                     : null
             })
         }));
+        api.MapGet("/hmis/demo/orders/{id:guid}/result", HmisDemoResult);
         api.MapDelete("/reports", (HttpContext context, RelayStore store, OcrJobs jobs) =>
             jobs.ClearWorkspace(Space(context), () => store.Clear(Space(context))));
         api.MapGet("/ocr/{id:guid}", (HttpContext context, OcrJobs jobs, Guid id) => jobs.Get(Space(context), id));
@@ -54,6 +57,31 @@ public static class RelayEndpoints
         api.MapPost("/reports/{id:guid}/retry", Retry);
         api.MapPost("/reports/{id:guid}/replace", Replace);
         api.MapGet("/reports/{id:guid}/export/{format}", Export);
+    }
+
+    private static bool HmisDemoEnabled(HttpContext context, IConfiguration config) =>
+        config.GetValue<bool>("Relay:EnableHmisDemo") &&
+        context.Request.Host.Host == "127.0.0.1" &&
+        context.Connection.RemoteIpAddress is { } address &&
+        System.Net.IPAddress.IsLoopback(address);
+
+    private static IResult HmisDemoResult(HttpContext context, RelayStore store, IConfiguration config, Guid id)
+    {
+        if (!HmisDemoEnabled(context, config) ||
+            store.Find(Space(context), id) is not { Status: Approved, Definition: null } report)
+            return Missing();
+
+        return Results.Ok(new
+        {
+            facilityId = "demo",
+            orderId = report.Id,
+            reportId = report.Id,
+            report.PatientId,
+            panelId = "CBC",
+            report.Revision,
+            report.Status,
+            rows = report.Rows.Where(row => !row.Omitted).Select(row => new { row.Code, row.Value, row.Unit })
+        });
     }
 
     private static string Space(HttpContext context) => (string)context.Items["space"]!;
