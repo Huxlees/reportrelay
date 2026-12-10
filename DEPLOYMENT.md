@@ -4,10 +4,9 @@ The Docker image contains the .NET API, built React bundle, SQLite native driver
 
 ## Render
 
-1. Publish this source to the competition's public GitHub repository.
-2. In Render, create a Blueprint for that repository and confirm it reads `render.yaml`. The free service uses port 8080 and probes `/health`.
-3. Open the assigned HTTPS URL. Load a sample, approve it, check the patient timeline, and download CSV and FHIR files. Confirm an independent browser workspace sees only its own reports.
-4. Record the actual public URL and observed verification in the evidence pack.
+The [public demo](https://reportrelay.onrender.com/) runs on a Free Docker web service sourced from the public GitHub repository's `main` branch. It sets `PORT=8080` and `Relay__SecureCookie=true` and probes `/health`.
+
+To reproduce it, create a Free Docker Web Service from the public repository URL with those settings. Deploy manually when updating a public repository URL service. If using a connected Git provider to create a Blueprint, `render.yaml` specifies the same configuration. [Render deployment behavior](https://render.com/docs/deploys)
 
 The container uses `/data` for SQLite and demo cookie keys. A private self-hosted deployment can mount a persistent volume there. Keep the public service on synthetic data. The client pilot controls are described in [the HMIS guide](HEALTHCARE_AND_HMIS.md).
 

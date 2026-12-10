@@ -46,5 +46,5 @@ The [official challenge](https://www.geeksforgeeks.org/build-with-codex-access-c
 - [x] Root AGENTS.md, task prompts, application, tests, and evidence pack.
 - [x] Windows runnable ZIP built, independently verified from its extracted files, and published with its SHA-256 checksum.
 - [x] GitHub Actions passed the build, browser and API suite, and Docker smoke check.
-- [ ] Verify the public deployment and record its URL when hosting access is available.
+- [x] Deployed the Docker service to Render's free plan and verified the live site on 10 December 2026. The public checks covered health, React entry, HTTPS-only session cookies, OCR of the Riverbend sample, approval, CSV and FHIR R4 exports, and isolation from a second demo workspace. [Live demo](https://reportrelay.onrender.com/)
 - [ ] Enter confirmed workshop attendance details and submit the official form as the participant.

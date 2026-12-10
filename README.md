@@ -4,6 +4,10 @@
 
 ReportRelay is a complete synthetic demonstration of the CBC intake workflow. Staff select a demo patient, run local OCR, inspect the source photo beside the transcription, save corrections, and explicitly approve the record. Approved results appear in the patient timeline and can be exported for a mapped HMIS import.
 
+## Live demo
+
+Open [ReportRelay on Render](https://reportrelay.onrender.com/) and select a synthetic CBC sample. The free service can take about a minute to wake after inactivity.
+
 ## Run locally
 
 For a self-contained Windows x64 build, download the [latest release](https://github.com/Huxlees/reportrelay/releases/latest), extract the ZIP, and run `Start-ReportRelay.cmd`.
