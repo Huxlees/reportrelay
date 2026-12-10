@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, ChevronRight, FileImage, History, Maximize2, RefreshCw, Save, UploadCloud, XCircle } from 'lucide-react';
-import { api, ApiError, displayDate, isOpen, message, type Details, type Report, type Row, type Workspace } from './api';
+import { api, ApiError, displayDate, isOpen, message, requestOcr, type Details, type Report, type Row, type Workspace } from './api';
 import { Badge, Dialog, Downloads, EventList, Heading } from './App';
 
 type Props = { id: string; workspace: Workspace; refresh: () => Promise<void>; notice: (text: string) => void };
@@ -34,7 +34,8 @@ export function Review({ id, workspace, refresh, notice }: Props) {
   async function mutate(suffix: string, method: string, body: object, feedback: string) {
     setError(''); setDialogError(''); setConflict(false); setBusy(suffix || 'save');
     try {
-      const next = await api<Details>('/reports/' + id + suffix,
+      const request = suffix === '/retry' || suffix === '/replace' ? requestOcr<Details> : api<Details>;
+      const next = await request('/reports/' + id + suffix,
         { method, body: body instanceof FormData ? body : JSON.stringify(body) });
       apply(next);
       setDialog(undefined);

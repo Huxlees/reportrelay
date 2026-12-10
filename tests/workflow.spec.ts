@@ -35,6 +35,24 @@ test('real OCR drafts the two layouts and retains an obscured value as missing',
   expect(await duplicate.json()).toMatchObject({ existing: true, report: { id: standard.id } });
 });
 
+test('background OCR can be polled and only its workspace can read the result', async ({ request, playwright, baseURL }) => {
+  await start(request);
+  const queued = await request.post('/api/samples/alternate', { headers: { ...headers, Prefer: 'respond-async' } });
+  expect(queued.status()).toBe(202);
+  const { jobId } = await queued.json();
+  const path = '/api/ocr/' + jobId;
+  expect(queued.headers().location).toBe(path);
+  const other = await playwright.request.newContext({ baseURL });
+  try {
+    await start(other);
+    expect((await other.get(path)).status()).toBe(404);
+  } finally { await other.dispose(); }
+  await expect.poll(async () => (await request.get(path)).status(), { timeout: 25_000 }).toBe(201);
+  const completed = await (await request.get(path)).json();
+  expect(completed.report.rows[0].value).toBe('11.8');
+  expect(completed.report.status).toBe('needs_review');
+});
+
 test('approval is atomic, scoped, and exports reference-compatible results', async ({ request, playwright, baseURL }) => {
   await start(request);
   const report = await sample(request, 'alternate');
@@ -126,8 +144,10 @@ test('recovers from blank OCR without synthesizing test values', async ({ reques
 test('reviewer approves a sampled report, searches its patient and downloads CSV', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Lab report intake' })).toBeVisible();
+  await page.route('**/api/samples/alternate', route => route.fulfill({ status: 401, json: { detail: 'Workspace expired.' } }), { times: 1 });
+  await page.route('**/api/ocr/*', route => route.abort('failed'), { times: 1 });
   await page.getByRole('button', { name: 'Riverbend CBC' }).click();
-  await expect(page.getByRole('heading', { name: 'Dev Mehta · CBC report' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Dev Mehta · CBC report' })).toBeVisible({ timeout: 12_000 });
   await expect(page.getByAltText('Synthetic CBC source, version 1')).toBeVisible();
   await expect(page.getByLabel('WBC value')).toHaveValue('11.8');
   await page.getByRole('checkbox', { name: /verified the patient/ }).check();

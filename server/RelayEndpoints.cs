@@ -33,11 +33,9 @@ public static class RelayEndpoints
                     : null
             })
         }));
-        api.MapDelete("/reports", (HttpContext context, RelayStore store) =>
-        {
-            store.Clear(Space(context));
-            return Results.NoContent();
-        });
+        api.MapDelete("/reports", (HttpContext context, RelayStore store, OcrJobs jobs) =>
+            jobs.ClearWorkspace(Space(context), () => store.Clear(Space(context))));
+        api.MapGet("/ocr/{id:guid}", (HttpContext context, OcrJobs jobs, Guid id) => jobs.Get(Space(context), id));
         api.MapGet("/reports/{id:guid}", (HttpContext context, RelayStore store, Guid id) =>
             store.Find(Space(context), id) is { } report ? Details(report) : Missing());
         api.MapGet("/reports/{id:guid}/sources/{version:int}", Source);
@@ -73,36 +71,39 @@ public static class RelayEndpoints
         return Results.File(bytes, source.Mime);
     }
 
-    private static async Task<IResult> Upload(HttpContext context, RelayStore store, LocalOcr ocr)
+    private static async Task<IResult> Upload(HttpContext context, RelayStore store, LocalOcr ocr, OcrJobs jobs)
     {
         var form = await ReadForm(context);
         if (form is null) return Problem(400, "Upload one PNG or JPEG image no larger than 4 MB.");
         if (form["synthetic"] != "true") return Problem(400, "Confirm that the file contains synthetic information only.");
         if (Panel.CleanPatient(form["patientId"]) is not { } patient) return Problem(400, "Select the patient for this report.");
         var file = form.Files[0];
-        return await Create(context, store, ocr, SafeName(file.FileName), patient, await Bytes(file, context.RequestAborted));
+        var name = SafeName(file.FileName);
+        var bytes = await Bytes(file, context.RequestAborted);
+        var space = Space(context);
+        return await RunOcr(context, jobs, token => Create(space, store, ocr, name, patient, bytes, token));
     }
 
     private static async Task<IResult> Sample(HttpContext context, RelayStore store, LocalOcr ocr,
-        string key, IWebHostEnvironment environment)
+        string key, IWebHostEnvironment environment, OcrJobs jobs)
     {
         if (!Samples.TryGetValue(key, out var sample)) return Missing();
         var path = Path.Combine(environment.ContentRootPath, "fixtures", sample.Name);
         if (!File.Exists(path)) path = Path.Combine(AppContext.BaseDirectory, "fixtures", sample.Name);
         if (!File.Exists(path)) return Problem(503, "The bundled sample image is unavailable.");
         var bytes = await File.ReadAllBytesAsync(path, context.RequestAborted);
-        return await Create(context, store, ocr, sample.Name, sample.Patient, bytes);
+        var space = Space(context);
+        return await RunOcr(context, jobs, token => Create(space, store, ocr, sample.Name, sample.Patient, bytes, token));
     }
 
-    private static async Task<IResult> Create(HttpContext context, RelayStore store, LocalOcr ocr, string name,
-        string patient, byte[] bytes)
+    private static async Task<IResult> Create(string space, RelayStore store, LocalOcr ocr, string name,
+        string patient, byte[] bytes, CancellationToken cancellation)
     {
-        var space = Space(context);
         var hash = RelayStore.Digest(bytes);
         if (store.Duplicate(space, hash) is { } duplicate) return Results.Ok(new { report = duplicate, existing = true });
         try
         {
-            if (await ocr.Read(bytes, context.RequestAborted) is not { } extraction) return InvalidImage();
+            if (await ocr.Read(bytes, cancellation) is not { } extraction) return InvalidImage();
             var now = DateTimeOffset.UtcNow;
             var transcription = Panel.Read(extraction.Text);
             var report = new Report(Guid.NewGuid(), patient, extraction.Available ? Review : Failed, 1, transcription.Date,
@@ -163,16 +164,22 @@ public static class RelayEndpoints
         return Changed(store.Update(space, updated, input.Revision), updated);
     }
 
-    private static async Task<IResult> Retry(HttpContext context, RelayStore store, LocalOcr ocr, Guid id, ActionInput input)
+    private static Task<IResult> Retry(HttpContext context, RelayStore store, LocalOcr ocr, OcrJobs jobs, Guid id, ActionInput input)
     {
         var space = Space(context);
+        return RunOcr(context, jobs, token => RetryOcr(space, store, ocr, id, input, token));
+    }
+
+    private static async Task<IResult> RetryOcr(string space, RelayStore store, LocalOcr ocr, Guid id,
+        ActionInput input, CancellationToken cancellation)
+    {
         if (store.Find(space, id) is not { } report) return Missing();
         if (Check(report, input.Revision) is { } guard) return guard;
         if (report.Status != Failed) return Problem(409, "OCR retry is available after a failed extraction. Existing corrections are preserved.");
         if (store.ReadSource(space, id, report.Sources[^1].Number) is not { } bytes) return Missing();
         try
         {
-            if (await ocr.Read(bytes, context.RequestAborted) is not { } extraction) return InvalidImage();
+            if (await ocr.Read(bytes, cancellation) is not { } extraction) return InvalidImage();
             var transcription = Panel.Read(extraction.Text);
             var updated = Advance(report, extraction.Available ? Review : Failed,
                 extraction.Available ? "Extracted" : "Extraction failed", $"Retried source {report.Sources[^1].Number}.") with
@@ -182,7 +189,7 @@ public static class RelayEndpoints
         catch (OcrUnavailable) { return Busy(); }
     }
 
-    private static async Task<IResult> Replace(HttpContext context, RelayStore store, LocalOcr ocr, Guid id)
+    private static async Task<IResult> Replace(HttpContext context, RelayStore store, LocalOcr ocr, OcrJobs jobs, Guid id)
     {
         var space = Space(context);
         if (store.Find(space, id) is not { } report) return Missing();
@@ -193,19 +200,26 @@ public static class RelayEndpoints
         if (Check(report, revision) is { } guard) return guard;
         if (report.Sources.Length >= 5) return Problem(409, "This report has reached its five-source limit.");
         var file = form.Files[0];
+        var name = SafeName(file.FileName);
         var bytes = await Bytes(file, context.RequestAborted);
+        return await RunOcr(context, jobs, token => ReplaceOcr(space, store, ocr, report, revision, name, bytes, token));
+    }
+
+    private static async Task<IResult> ReplaceOcr(string space, RelayStore store, LocalOcr ocr, Report report,
+        int revision, string name, byte[] bytes, CancellationToken cancellation)
+    {
         var digest = RelayStore.Digest(bytes);
         if (store.Duplicate(space, digest) is not null) return Problem(409, "That exact image already exists in this workspace.");
         try
         {
-            if (await ocr.Read(bytes, context.RequestAborted) is not { } extraction) return InvalidImage();
+            if (await ocr.Read(bytes, cancellation) is not { } extraction) return InvalidImage();
             var transcription = Panel.Read(extraction.Text);
             var number = report.Sources[^1].Number + 1;
             var updated = Advance(report, extraction.Available ? Review : Failed, "Source replaced",
                 $"Version {number} added. Previous images and OCR text are retained.") with
             {
                 Sources = [.. report.Sources.SkipLast(1), report.Sources[^1] with { OcrText = report.Extracted.Text },
-                    new SourceVersion(number, SafeName(file.FileName), extraction.Mime, digest, DateTimeOffset.UtcNow, null)],
+                    new SourceVersion(number, name, extraction.Mime, digest, DateTimeOffset.UtcNow, null)],
                 ReportDate = transcription.Date, Extracted = transcription, Rows = transcription.Rows,
                 Note = ""
             };
@@ -213,6 +227,11 @@ public static class RelayEndpoints
         }
         catch (OcrUnavailable) { return Busy(); }
     }
+
+    private static Task<IResult> RunOcr(HttpContext context, OcrJobs jobs, Func<CancellationToken, Task<IResult>> run) =>
+        context.Request.Headers["Prefer"] == "respond-async"
+            ? Task.FromResult(jobs.Start(Space(context), run))
+            : run(context.RequestAborted);
 
     private static IResult Export(HttpContext context, RelayStore store, Guid id, string format)
     {

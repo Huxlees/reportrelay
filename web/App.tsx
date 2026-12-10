@@ -4,7 +4,7 @@ import {
   Clock3, FileBox, FileImage, FileText, FlaskConical, FolderOpen, History, LayoutDashboard, Menu,
   Plus, RefreshCw, Search, ShieldCheck, UploadCloud, UsersRound, X,
 } from 'lucide-react';
-import { api, displayDate, isOpen, message, type Patient, type Status, type Summary, type Workspace } from './api';
+import { api, displayDate, isOpen, message, requestOcr, type Patient, type Status, type Summary, type Workspace } from './api';
 import { Review } from './Review';
 
 type View = 'overview' | 'inbox' | 'patients' | 'exchange' | 'activity';
@@ -74,7 +74,7 @@ export function App() {
   }, []);
 
   async function create(path: string, body?: FormData) {
-    const response = await api<{ report: { id: string }; existing: boolean }>(path, { method: 'POST', body });
+    const response = await requestOcr<{ report: { id: string }; existing: boolean }>(path, { method: 'POST', body });
     setNotice(response.existing ? 'Opened the existing copy of this image.' : 'Report added to the inbox.');
     location.hash = reportLink(response.report.id);
     try { await refresh(); } catch (err) { setError(message(err)); }

@@ -17,7 +17,7 @@ public sealed class LocalOcr(IConfiguration configuration)
         try
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
-            timeout.CancelAfter(TimeSpan.FromSeconds(22));
+            timeout.CancelAfter(TimeSpan.FromSeconds(45));
             using var process = new Process
             {
                 StartInfo = new ProcessStartInfo
