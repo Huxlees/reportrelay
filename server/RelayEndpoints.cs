@@ -19,17 +19,24 @@ public static class RelayEndpoints
 
     public static void Map(RouteGroupBuilder api)
     {
-        api.MapGet("/workspace", (HttpContext context, RelayStore store) => Results.Ok(new
+        api.MapGet("/workspace", (HttpContext context, RelayStore store, LabCatalog catalog) => Results.Ok(new
         {
             patients = Panel.Patients,
             tests = Panel.Tests.Select(row => new { row.Code, row.Name }),
+            panels = catalog.Panels.Select(panel => new { panel.Id, panel.Name, panel.Group, panel.Category, panel.Template, count = panel.Fields.Length }),
+            catalogRows = catalog.InputRows,
+            unlabeledRows = catalog.UnlabeledRows,
             reports = store.List(Space(context)).Select(report => new
             {
                 report.Id, report.PatientId, report.Status, report.ReportDate, report.CreatedAt, report.UpdatedAt,
-                source = report.Sources[^1].Name, audit = report.Audit,
-                issues = report.Rows.Count(row => Panel.Number(row.Value) is null || !Panel.ValidUnit(row.Code, row.Unit)),
+                source = report.Sources[^1].Name, audit = report.Audit, panelName = report.Definition?.Name ?? "CBC",
+                issues = report.Rows.Count(row => !Panel.IsComplete(row, report.Definition)),
                 results = report.Status == Approved
-                    ? report.Rows.Select(row => new { row.Code, row.Value, row.Unit, flag = Panel.Flag(row) })
+                    ? report.Rows.Where(row => !row.Omitted).Select(row => new
+                    {
+                        row.Code, row.Value, row.Unit, name = Panel.Label(row.Code, report.Definition),
+                        flag = Panel.Flag(row, report.Definition)
+                    })
                     : null
             })
         }));
@@ -52,7 +59,10 @@ public static class RelayEndpoints
     private static string Space(HttpContext context) => (string)context.Items["space"]!;
     private static IResult Missing() => Problem(404, "This report or source could not be found.");
     private static IResult Problem(int status, string detail) => Results.Problem(detail, statusCode: status);
-    private static IResult Details(Report report) => Results.Ok(new { report, flags = report.Rows.Select(Panel.Flag) });
+    private static IResult Details(Report report) => Results.Ok(new
+    {
+        report, flags = report.Rows.Select(row => Panel.Flag(row, report.Definition))
+    });
 
     private static IResult Changed(string? error, Report report) => error switch
     {
@@ -71,17 +81,21 @@ public static class RelayEndpoints
         return Results.File(bytes, source.Mime);
     }
 
-    private static async Task<IResult> Upload(HttpContext context, RelayStore store, LocalOcr ocr, OcrJobs jobs)
+    private static async Task<IResult> Upload(HttpContext context, RelayStore store, LocalOcr ocr, OcrJobs jobs, LabCatalog catalog)
     {
         var form = await ReadForm(context);
         if (form is null) return Problem(400, "Upload one PNG or JPEG image no larger than 4 MB.");
         if (form["synthetic"] != "true") return Problem(400, "Confirm that the file contains synthetic information only.");
         if (Panel.CleanPatient(form["patientId"]) is not { } patient) return Problem(400, "Select the patient for this report.");
+        var panelId = form["panelId"].ToString();
+        var definition = catalog.Find(panelId);
+        if (panelId.Length > 0 && panelId != LabCatalog.Cbc && definition is null)
+            return Problem(400, "Select a report type from the current catalog.");
         var file = form.Files[0];
         var name = SafeName(file.FileName);
         var bytes = await Bytes(file, context.RequestAborted);
         var space = Space(context);
-        return await RunOcr(context, jobs, token => Create(space, store, ocr, name, patient, bytes, token));
+        return await RunOcr(context, jobs, token => Create(space, store, ocr, name, patient, bytes, definition, token));
     }
 
     private static async Task<IResult> Sample(HttpContext context, RelayStore store, LocalOcr ocr,
@@ -93,29 +107,35 @@ public static class RelayEndpoints
         if (!File.Exists(path)) return Problem(503, "The bundled sample image is unavailable.");
         var bytes = await File.ReadAllBytesAsync(path, context.RequestAborted);
         var space = Space(context);
-        return await RunOcr(context, jobs, token => Create(space, store, ocr, sample.Name, sample.Patient, bytes, token));
+        return await RunOcr(context, jobs, token => Create(space, store, ocr, sample.Name, sample.Patient, bytes, null, token));
     }
 
     private static async Task<IResult> Create(string space, RelayStore store, LocalOcr ocr, string name,
-        string patient, byte[] bytes, CancellationToken cancellation)
+        string patient, byte[] bytes, CatalogPanel? definition, CancellationToken cancellation)
     {
         var hash = RelayStore.Digest(bytes);
-        if (store.Duplicate(space, hash) is { } duplicate) return Results.Ok(new { report = duplicate, existing = true });
+        if (store.Duplicate(space, hash) is { } duplicate) return Existing(duplicate, patient, definition);
         try
         {
             if (await ocr.Read(bytes, cancellation) is not { } extraction) return InvalidImage();
             var now = DateTimeOffset.UtcNow;
-            var transcription = Panel.Read(extraction.Text);
+            var transcription = Panel.Read(extraction.Text, definition);
             var report = new Report(Guid.NewGuid(), patient, extraction.Available ? Review : Failed, 1, transcription.Date,
                 [new SourceVersion(1, name, extraction.Mime, hash, now, null)], transcription, transcription.Rows, "",
                 [new AuditEvent(now, "Uploaded", "Source version 1 added."),
-                 new AuditEvent(now, extraction.Available ? "Extracted" : "Extraction failed", "Local OCR · source 1.")], now, now, null);
+                 new AuditEvent(now, extraction.Available ? "Extracted" : "Extraction failed", "Local OCR · source 1.")], now, now, null, definition);
             var result = store.Insert(space, report, bytes);
-            return result.Report is { } saved ? Results.Json(new { report = saved, existing = result.Existing },
-                statusCode: result.Existing ? 200 : 201) : Problem(409, "This workspace has reached its report or image limit.");
+            if (result.Report is not { } saved) return Problem(409, "This workspace has reached its report or image limit.");
+            return result.Existing ? Existing(saved, patient, definition) :
+                Results.Json(new { report = saved, existing = false }, statusCode: 201);
         }
         catch (OcrUnavailable) { return Busy(); }
     }
+
+    private static IResult Existing(Report report, string patient, CatalogPanel? definition) =>
+        report.PatientId == patient && report.Definition?.Id == definition?.Id
+            ? Results.Ok(new { report, existing = true })
+            : Problem(409, "This image is already associated with a different patient or report type. Open it from the inbox.");
 
     private static IResult Save(HttpContext context, RelayStore store, Guid id, ReviewInput input) =>
         ReviewReport(context, store, id, input, false);
@@ -132,16 +152,25 @@ public static class RelayEndpoints
         var date = input.ReportDate?.Trim() ?? "";
         if ((approve || date.Length > 0) && !Panel.ValidDate(date)) return Problem(400, "Enter the report date as shown on the source.");
         if (input.Note?.Length > 500) return Problem(400, "Keep review notes within 500 characters.");
-        if (input.Rows is not { Length: 6 } rows || rows.Any(row => row is null) ||
-            !rows.Select(row => row.Code).SequenceEqual(Panel.Tests.Select(test => test.Code)))
-            return Problem(400, "Submit all six supported CBC rows in panel order.");
-        rows = rows.Select(row => new LabRow(row.Code, row.Value?.Trim() ?? "", row.Unit?.Trim() ?? "",
-            row.Range?.Trim() ?? "", row.RangeUnit?.Trim() ?? "")).ToArray();
-        if (rows.Any(row => row.Value.Length > 20 || row.Unit.Length > 32 || row.Range.Length > 64 || row.RangeUnit.Length > 32))
+        var definition = report.Definition;
+        if (input.Rows is not { } rows || rows.Any(row => row is null) ||
+            !rows.Select(row => row.Code).SequenceEqual(Panel.Codes(definition)))
+            return Problem(400, "Submit the fields from the selected report type in their original order.");
+        if (definition is null && rows.Any(row => row.Omitted))
+            return Problem(400, "Every result is required for the built-in CBC samples.");
+        rows = rows.Select(row => row.Omitted ? new LabRow(row.Code, "", "", "", "", true)
+            : new LabRow(row.Code, row.Value?.Trim() ?? "", row.Unit?.Trim() ?? "", row.Range?.Trim() ?? "",
+                row.RangeUnit?.Trim() ?? "")).ToArray();
+        var valueLimit = definition is null ? 20 : 250;
+        if (rows.Any(row => row.Value.Length > valueLimit || row.Unit.Length > 32 || row.Range.Length > 64 || row.RangeUnit.Length > 32))
             return Problem(400, "A result, unit, or range is longer than the supported limit.");
         if (approve && !input.Attested) return Problem(400, "Confirm the patient and each value against the legible source.");
-        if (approve && rows.Any(row => Panel.Number(row.Value) is null || !Panel.ValidUnit(row.Code, row.Unit)))
-            return Problem(400, "Every CBC row needs a legible numeric value and a supported result unit before approval.");
+        if (approve && rows.All(row => row.Omitted))
+            return Problem(400, "Verify at least one result that appears on the source report.");
+        if (approve && rows.Any(row => !Panel.IsComplete(row, definition)))
+            return Problem(400, definition is null
+                ? "Every CBC row needs a legible numeric value and a supported result unit before approval."
+                : "Verify each result and its unit, or mark fields that are absent from the report.");
 
         var differences = rows.Zip(report.Extracted.Rows).Count(pair => pair.First != pair.Second);
         var updated = Advance(report, approve ? Approved : Review, approve ? "Approved" : "Draft saved",
@@ -180,7 +209,7 @@ public static class RelayEndpoints
         try
         {
             if (await ocr.Read(bytes, cancellation) is not { } extraction) return InvalidImage();
-            var transcription = Panel.Read(extraction.Text);
+            var transcription = Panel.Read(extraction.Text, report.Definition);
             var updated = Advance(report, extraction.Available ? Review : Failed,
                 extraction.Available ? "Extracted" : "Extraction failed", $"Retried source {report.Sources[^1].Number}.") with
                 { Extracted = transcription, Rows = transcription.Rows, ReportDate = transcription.Date };
@@ -213,7 +242,7 @@ public static class RelayEndpoints
         try
         {
             if (await ocr.Read(bytes, cancellation) is not { } extraction) return InvalidImage();
-            var transcription = Panel.Read(extraction.Text);
+            var transcription = Panel.Read(extraction.Text, report.Definition);
             var number = report.Sources[^1].Number + 1;
             var updated = Advance(report, extraction.Available ? Review : Failed, "Source replaced",
                 $"Version {number} added. Previous images and OCR text are retained.") with

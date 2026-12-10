@@ -16,6 +16,70 @@ const review = (report: { revision: number; patientId: string; reportDate: strin
   revision: report.revision, patientId: report.patientId, reportDate: report.reportDate, rows: report.rows, attested,
 });
 
+test('a configured panel supports OCR, mixed result review, and approved HMIS exports', async ({ page, request }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Upload a photo' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('combobox', { name: 'Patient' }).selectOption('RR-1001');
+  await dialog.getByRole('searchbox').fill('mixed panel');
+  await dialog.getByText('1 matching catalog entries').waitFor();
+  await dialog.getByRole('combobox', { name: 'Report type' }).selectOption({ label: 'Synthetic mixed panel · DEMO · Demo template' });
+  const sharp = (await import('sharp')).default;
+  const extra = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="1250" height="200">
+    <rect width="1250" height="200" fill="white"/>
+    <g font-family="sans-serif" font-size="32">
+      <text x="100" y="45">Appearance    Clear</text>
+      <text x="100" y="101">Index    &lt;1.2</text>
+      <text x="100" y="157">Comment    Reviewed on source</text>
+    </g>
+  </svg>`);
+  const buffer = await sharp('fixtures/northstar-cbc.png').extend({ bottom: 200, top: 0, left: 0, right: 0, background: 'white' })
+    .composite([{ input: extra, top: 1120, left: 0 }]).png().toBuffer();
+  await dialog.getByLabel('Report image').setInputFiles({ name: 'synthetic-mixed-panel.png', mimeType: 'image/png', buffer });
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Upload and extract' }).click();
+  await expect(page.getByRole('heading', { name: /Synthetic mixed panel report/ })).toBeVisible({ timeout: 35_000 });
+  const path = '/api/reports/' + new URL(page.url()).hash.split('/').at(-1);
+  await expect(page.getByRole('columnheader', { name: 'Cell counts' })).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Microscopy' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'WBC value' })).toHaveValue('7.2');
+  await expect(page.getByRole('textbox', { name: 'PLT value' })).toHaveValue('252');
+  await expect(page.getByRole('textbox', { name: 'Comment value' })).toHaveCount(2);
+  const cookies = await page.context().cookies();
+  const auth = { ...headers, Cookie: cookies.map(cookie => `${cookie.name}=${cookie.value}`).join('; ') };
+  const response = await request.get(path, { headers: auth });
+  expect(response.status(), await response.text()).toBe(200);
+  const { report: draft } = await response.json();
+  expect(draft.definition.fields).toHaveLength(6);
+  expect(draft.extracted.rows[2]).toMatchObject({ value: '', range: '' });
+  expect(draft.extracted.rows[3]).toMatchObject({ value: '<1.2', range: '' });
+  expect(new Set(draft.rows.map((row: { code: string }) => row.code)).size).toBe(6);
+  expect((await request.post(path + '/approve', { headers: auth, data: review(draft) })).status()).toBe(400);
+  const empty = { ...draft, rows: draft.rows.map((row: object) => ({ ...row, omitted: true })) };
+  expect((await request.post(path + '/approve', { headers: auth, data: review(empty) })).status()).toBe(400);
+
+  await page.getByRole('textbox', { name: 'Appearance value' }).fill('Clear');
+  await expect(page.getByRole('textbox', { name: 'Index value' })).toHaveValue('<1.2');
+  await page.getByRole('textbox', { name: 'Comment value' }).first().fill('Reviewed on source');
+  await page.getByRole('checkbox', { name: 'Comment not on report' }).last().check();
+  await page.getByRole('checkbox', { name: /I verified/ }).check();
+  await page.getByRole('button', { name: 'Approve report' }).click();
+  await expect(page.getByRole('link', { name: 'FHIR R4' })).toBeVisible();
+  const csv = await (await request.get(path + '/export/csv', { headers: auth })).text();
+  expect(csv.trim().split('\n')).toHaveLength(6);
+  expect(csv).toContain('"Appearance","Clear",""');
+  const bundle = await (await request.get(path + '/export/fhir', { headers: auth })).json();
+  expect(bundle.entry).toHaveLength(6);
+  expect(bundle.entry[0].resource.code.text).toContain('Synthetic mixed panel');
+  expect(bundle.entry[1].resource.code.coding[0].code).toBe(draft.rows[0].code);
+  expect(bundle.entry[3].resource).toMatchObject({ code: { text: 'Appearance' }, valueString: 'Clear' });
+  expect(bundle.entry[4].resource).toMatchObject({ code: { text: 'Index' }, valueQuantity: { value: 1.2, comparator: '<' } });
+  expect(bundle.entry[4].resource).not.toHaveProperty('interpretation');
+  await page.getByRole('link', { name: 'Patient timeline' }).click();
+  await page.getByRole('searchbox').fill('Appearance');
+  await expect(page.getByText('Clear', { exact: true })).toBeVisible();
+});
+
 test('real OCR drafts the two layouts and retains an obscured value as missing', async ({ request }) => {
   await start(request);
   const standard = await sample(request, 'clear');
@@ -169,6 +233,7 @@ test('mobile layout supports the intake dialog and navigation', async ({ page })
   await page.getByRole('button', { name: 'New report' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('combobox', { name: 'Patient', exact: true }).selectOption('RR-1001');
+  await page.getByRole('combobox', { name: 'Report type' }).selectOption('cbc');
   await page.getByLabel('Report image').setInputFiles('fixtures/northstar-cbc.png');
   await page.getByRole('checkbox', { name: /synthetic information only/ }).check();
   await page.getByRole('button', { name: 'Upload and extract' }).click();

@@ -13,7 +13,7 @@ I chose external lab report intake because the clinic already has a patient reco
 ## How a client uses it with its existing HMIS
 
 1. **Identify the patient.** The HMIS remains the source of its patient identifier. During a pilot, connect the clinic's authorized roster lookup to ReportRelay or launch intake from a selected patient record. Match on the HMIS ID and have the reviewer confirm the report belongs to that person. The public demo uses a synthetic roster and no vendor connection.
-2. **Capture and verify.** Upload a photo using the clinic's approved intake channel. Compare the image and draft, correct OCR output, and approve only once the source is legible. The exported record carries the review timestamp and an immutable source snapshot for the report version.
+2. **Capture and verify.** Configure a local export of the HMIS lab catalog. Staff choose its report type when they upload a photo using the clinic's approved intake channel. Compare the image and draft, correct OCR output, and approve only once the source is legible. The exported record carries the review timestamp and an immutable source snapshot for the report version.
 3. **Import to a sandbox first.** For a CSV-capable HMIS, map patient ID, test, number, unit, and date to its lab intake schema. Preserve the report UUID as the import identifier and keep a source image reference or attachment. For FHIR R4, map the logical patient identifier to the vendor's Patient resource, agree on the Observation code and unit vocabulary, and validate a DiagnosticReport plus its result Observations against the vendor's implementation guide. ReportRelay's collection is an exchange file. The vendor controls the import API and profile. [HL7 FHIR R4 DiagnosticReport](https://hl7.org/fhir/R4/diagnosticreport.html) · [HL7 FHIR R4 Observation](https://hl7.org/fhir/R4/observation.html)
 4. **Reconcile delivery.** In the sandbox, import the same report twice and confirm the receiving adapter updates or rejects the existing report ID. Route unmatched patients, invalid units and failed imports for human resolution. Record the HMIS record ID and receipt in a client adapter and compare a sample of imported results directly against the original report.
 5. **Pilot under clinic controls.** Choose named staff with access scoped by role, configure encrypted persistent storage and backup restore, audit each staff action, define retention, and validate the mapping and OCR on actual client layouts under the clinic's approved processes. Use the free deployment only with synthetic data.
@@ -22,7 +22,7 @@ I chose external lab report intake because the clinic already has a patient reco
 | --- | --- |
 | Patient ID | Existing HMIS patient ID or mapped FHIR Patient reference |
 | Report UUID and date | External lab report key and source report date |
-| Six verified CBC rows | Vendor test dictionary or approved LOINC mapping, numeric result, and original unit |
+| Verified lab results | Map the local field code to the vendor test dictionary or an approved LOINC mapping. Preserve the numeric or text result, any comparator, and the original unit. |
 | Printed range and comparison | Reference range only when its units agree; comparison describes the printed interval |
 | Original source and SHA-256 | Vendor attachment or protected link, preserved checksum for reconciliation |
 | Approval time | Review provenance; add authenticated reviewer attribution in the pilot |

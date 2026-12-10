@@ -10,6 +10,7 @@ Directory.CreateDirectory(home);
 builder.Services.AddSingleton(new RelayStore(Path.Combine(home, "relay.sqlite3")));
 builder.Services.AddSingleton<LocalOcr>();
 builder.Services.AddSingleton<OcrJobs>();
+builder.Services.AddSingleton(LabCatalog.Load(builder.Configuration["Relay:CatalogPath"]));
 builder.Services.AddDataProtection().SetApplicationName("ReportRelay").PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(home, "keys")));
 builder.Services.Configure<FormOptions>(options =>
 {

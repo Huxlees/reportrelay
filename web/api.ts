@@ -1,18 +1,25 @@
 export type Status = 'needs_review' | 'extraction_failed' | 'approved' | 'rejected';
 export type Patient = { id: string; name: string; alias: string };
 export type Test = { code: string; name: string };
-export type Row = { code: string; value: string; unit: string; range: string; rangeUnit: string };
+export type Row = { code: string; value: string; unit: string; range: string; rangeUnit: string; omitted?: boolean };
+export type CatalogField = { code: string; name: string; section: string; units: string[]; numeric: boolean };
+export type CatalogPanel = { id: string; name: string; group: string; category: string; template: string };
 export type Audit = { at: string; action: string; detail: string };
 export type Source = { number: number; name: string; mime: string; sha256: string; addedAt: string; ocrText?: string };
 export type Summary = {
   id: string; patientId: string; status: Status; reportDate: string; updatedAt: string; createdAt: string;
-  source: string; issues: number; results: (Pick<Row, 'code' | 'unit' | 'value'> & { flag: string })[] | null; audit: Audit[];
+  source: string; panelName: string; issues: number;
+  results: (Pick<Row, 'code' | 'unit' | 'value'> & { flag: string; name: string })[] | null; audit: Audit[];
 };
-export type Report = Omit<Summary, 'source' | 'issues' | 'results'> & {
+export type Report = Omit<Summary, 'source' | 'panelName' | 'issues' | 'results'> & {
   revision: number; note: string; sources: Source[]; rows: Row[]; extracted: { text: string; date: string; rows: Row[] };
   approvedAt: string | null;
+  definition?: (CatalogPanel & { fields: CatalogField[] }) | null;
 };
-export type Workspace = { patients: Patient[]; tests: Test[]; reports: Summary[] };
+export type Workspace = {
+  patients: Patient[]; tests: Test[]; reports: Summary[];
+  panels: (CatalogPanel & { count: number })[]; catalogRows: number; unlabeledRows: number;
+};
 export type Details = { report: Report; flags: string[] };
 
 export class ApiError extends Error {

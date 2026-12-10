@@ -5,6 +5,7 @@ React and TypeScript render the inbox, source review, audit log, timeline, and e
 ```mermaid
 flowchart LR
     B[React workspace] -->|Same-origin API| A[ASP.NET Core 10]
+    C[Optional HMIS lab catalog] -->|Panel definitions| A
     A -->|Bounded image pipe| O[Sharp and Tesseract OCR]
     O -->|Text only| A
     A -->|Versioned transactions| S[(SQLite)]
@@ -18,12 +19,14 @@ flowchart LR
 | Intake | Member of the synthetic roster, explicit synthetic-only confirmation, one PNG/JPEG up to 4 MB, 200×200 minimum, and 12 megapixels maximum. Validate signature and decoded image. Calculate SHA-256 over the original and scope duplicate lookup to the workspace. |
 | OCR | Separate process, two concurrent slots with a short queue and a 45-second worker timeout. Preserve raw text. Parse one explicitly labeled report date, one unique line per supported test, and recognized report units. Missing values and unsupported OCR tokens remain reviewable. |
 | Review | Retain OCR rows separately from edited draft rows. Save the selected patient, date, rows, and optional note at an expected revision. Source replacement archives the previous image and OCR text and creates a new draft. |
-| Approval | Require current revision, a roster patient, a valid report date, six legible numbers, permitted result units, and an explicit verification checkbox. Persist status, values, approval time, and audit event in one transaction. |
+| Approval | Require current revision, a roster patient, a valid report date, and an explicit verification checkbox. Built-in CBC requires six legible measurements. Catalog panels require at least one verified result, supported units where configured, and a recorded omission for each absent field. Persist approval and audit in one transaction. |
 | Rejection | Close an unresolved report with a reason. Approved and rejected reports remain read-only. |
 | Lookup | Only approved results contribute to the patient timeline or exports. The inbox tracks all report states. |
-| Exchange | CSV contains report/patient IDs, result rows, printed ranges, comparison flags, and source SHA-256. FHIR R4 collection contains a DiagnosticReport, six Observations, the original image, and a logical reference to a demo patient identifier. |
+| Exchange | CSV contains report/patient IDs, result rows, printed ranges, comparison flags, and source SHA-256. The FHIR R4 collection contains a DiagnosticReport, one Observation per included result, the original image, and a logical reference to a demo patient identifier. Catalog values can be numeric quantities, including inequalities, or text. |
 
 SQLite uses foreign keys, WAL, an explicit schema version and per-workspace lookup indexes. The report payload includes a revision, OCR snapshot, working rows, source metadata, and bounded history. Source bytes are stored separately inside SQLite. Every update checks the expected revision in the database as well as on input. Replacement commits the new image and new report revision together. Duplicate races resolve on the unique workspace-and-image digest.
+
+The server loads the optional catalog at startup. The selected panel definition is saved with each report, so retries, review, and exports keep using the selected field list after a catalog update. The catalog parser drafts values only for unique exact labels and keeps overlapping or repeated labels available for manual review where the source is ambiguous. Approved exports exclude absent fields. The browser can read the configured test catalog through the demo workspace API, so private catalogs belong on a locally restricted instance.
 
 ## States and recovery
 
@@ -38,8 +41,8 @@ The browser holds a signed, HttpOnly, same-site cookie for a randomly generated 
 | Method | Route | Purpose |
 | --- | --- | --- |
 | POST | /api/session | Start or resume the synthetic workspace |
-| GET | /api/workspace | Roster, report summaries, and audit events |
-| POST | /api/reports | Multipart synthetic JPEG/PNG upload |
+| GET | /api/workspace | Roster, configured catalog panels, report summaries, and audit events |
+| POST | /api/reports | Multipart synthetic JPEG/PNG upload with optional `panelId`. Omitted `panelId` selects built-in CBC. |
 | POST | /api/samples/{key} | Ingest a bundled fixture through the same OCR path |
 | GET | /api/ocr/{id} | Read the pending status or result of a workspace OCR job |
 | GET | /api/reports/{id} | Current report and range comparisons |

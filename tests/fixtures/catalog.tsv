@@ -1,0 +1,11 @@
+labgroup	labsubgroup	TestName	SubTestName	OrderNo	Unit	RowType	TemplateType	NormalRangeMaleFrom	NormalRangeMaleTo	AgeFrom
+LAB	DEMO	Synthetic mixed panel	**Cell counts	1		1	Demo template			0D
+LAB	DEMO	Synthetic mixed panel	WBC	2	K/UL	0	Demo template	4.0	10.0	0D
+LAB	DEMO	Synthetic mixed panel	WBC	2	K/UL	0	Demo template	4.5	11.0	18Y
+LAB	DEMO	Synthetic mixed panel	PLT	3	K/UL	0	Demo template	150	400	0D
+LAB	DEMO	Synthetic mixed panel	Microscopy	4		2	Demo template			0D
+LAB	DEMO	Synthetic mixed panel	Appearance	5		0	Demo template			0D
+LAB	DEMO	Synthetic mixed panel	Index	6		0	Demo template	0.1	1.4	0D
+LAB	DEMO	Synthetic mixed panel	Comment	7		0	Demo template			0D
+LAB	DEMO	Synthetic mixed panel	Comment	8		0	Demo template			0D
+LAB	DEMO	Synthetic mixed panel		9		0	Demo template			0D

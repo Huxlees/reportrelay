@@ -23,7 +23,7 @@ const samples = [
   { id: 'alternate', name: 'Riverbend CBC', desc: 'Alternate layout · Dev Mehta', icon: FileText },
   { id: 'obscured', name: 'Obscured CBC', desc: 'Missing value · Aanya Rao', icon: FileImage },
 ];
-const empty: Workspace = { patients: [], tests: [], reports: [] };
+const empty: Workspace = { patients: [], tests: [], reports: [], panels: [], catalogRows: 0, unlabeledRows: 0 };
 
 function route() {
   const parts = location.hash.slice(1).split('/');
@@ -139,7 +139,7 @@ export function App() {
         </>}
       </main>
     </div>
-    {upload && <UploadDialog patients={data.patients} close={() => setUpload(false)} submit={async form => { await create('/reports', form); setUpload(false); }} />}
+    {upload && <UploadDialog data={data} close={() => setUpload(false)} submit={async form => { await create('/reports', form); setUpload(false); }} />}
     {reset && <ResetDialog close={() => setReset(false)} submit={async () => {
       await api('/reports', { method: 'DELETE' });
       setReset(false);
@@ -176,7 +176,7 @@ function Overview({ data, busy, loadSample, openUpload, toInbox }: {
           {data.reports.length > 0 && <a className="text-link" href="#inbox">View all <ArrowRight size={15} /></a>}</div>
         {data.reports.length > 0 ? <ReportTable reports={data.reports.slice(0, 6)} patients={data.patients} compact /> :
           <div className="empty dashboard-empty"><span className="large-icon"><FolderOpen size={30} /></span><h3>No reports yet</h3>
-            <p>Upload a synthetic CBC photo or use a sample to see the review workflow.</p>
+            <p>Upload a synthetic lab report photo or use a sample to see the review workflow.</p>
             <button className="button secondary" onClick={openUpload}><UploadCloud size={17} /> Upload a photo</button></div>}
       </section>
       <section className="card sample-card">
@@ -204,7 +204,7 @@ function ReportTable({ reports, patients, compact = false }: { reports: Summary[
     <thead><tr><th>Report / patient</th><th>Status</th>{!compact && <th>Report date</th>}<th>Updated</th><th><span className="sr-only">Open</span></th></tr></thead>
     <tbody>{reports.map(report => <tr key={report.id}>
       <td><a className="file-link" href={reportLink(report.id)}><span className="sample-icon"><FileText size={18} /></span>
-        <span><strong>{patients.find(patient => patient.id === report.patientId)?.name ?? report.patientId}</strong><small>{report.source}</small></span></a></td>
+        <span><strong>{patients.find(patient => patient.id === report.patientId)?.name ?? report.patientId}</strong><small>{report.panelName} · {report.source}</small></span></a></td>
       <td><Badge status={report.status} /></td>{!compact && <td>{displayDate(report.reportDate)}</td>}
       <td>{displayDate(report.updatedAt, true)}</td>
       <td><a className="icon-button" aria-label={'Open ' + report.source} href={reportLink(report.id)}><ArrowUpRight size={17} /></a></td>
@@ -218,7 +218,7 @@ function Inbox({ data, initialFilter, openUpload }: { data: Workspace; initialFi
   const reports = data.reports.filter(report => {
     const patient = data.patients.find(item => item.id === report.patientId);
     return (status === 'all' || (status === 'open' ? isOpen(report.status) : status === report.status)) &&
-      [report.source, patient?.id, patient?.name].some(value => value?.toLowerCase().includes(query.trim().toLowerCase()));
+      [report.source, report.panelName, patient?.id, patient?.name].some(value => value?.toLowerCase().includes(query.trim().toLowerCase()));
   });
   return <>
     <Heading title="Report inbox" text="Find reports, review OCR drafts, and see which items have been closed."
@@ -247,8 +247,8 @@ function Timeline({ data }: { data: Workspace }) {
     if (report.status !== 'approved' || (patient && report.patientId !== patient)) return false;
     const person = data.patients.find(item => item.id === report.patientId);
     return !term || report.patientId.toLowerCase().includes(term) || person?.name.toLowerCase().includes(term) ||
-      report.results?.some(row => row.code.toLowerCase().includes(term) ||
-        data.tests.find(test => test.code === row.code)?.name.toLowerCase().includes(term));
+      report.panelName.toLowerCase().includes(term) ||
+      report.results?.some(row => row.code.toLowerCase().includes(term) || row.name.toLowerCase().includes(term));
   }).sort((a, b) => b.reportDate.localeCompare(a.reportDate) || b.updatedAt.localeCompare(a.updatedAt));
   return <>
     <Heading title="Patient timeline" text="Search approved results by patient ID, patient name, or test." />
@@ -260,9 +260,9 @@ function Timeline({ data }: { data: Workspace }) {
       {reports.length === 0 ? <div className="empty"><UsersRound size={27} /><h3>No approved results</h3>
         <p>{selected ? selected.name + ' has no matching approved reports.' : 'Approved reports appear here after source verification.'}</p></div> :
         <div className="timeline">{reports.map(report => <article key={report.id}>
-          <div className="timeline-head"><div><p>{displayDate(report.reportDate)}</p><h3>{data.patients.find(item => item.id === report.patientId)?.name} <span>· {report.patientId}</span></h3></div>
+          <div className="timeline-head"><div><p>{displayDate(report.reportDate)} · {report.panelName}</p><h3>{data.patients.find(item => item.id === report.patientId)?.name} <span>· {report.patientId}</span></h3></div>
             <a href={reportLink(report.id)} className="button secondary">Open report <ArrowUpRight size={15} /></a></div>
-          <div className="result-strip">{report.results?.map(row => <div key={row.code}><small>{row.code}</small>
+          <div className="result-strip">{report.results?.map(row => <div key={row.code}><small>{data.tests.some(test => test.code === row.code) ? row.code : row.name}</small>
             <strong>{row.value} <span>{row.unit}</span></strong><span className={'flag ' + row.flag.toLowerCase()}>{row.flag}</span></div>)}</div>
         </article>)}</div>}
     </section>
@@ -279,7 +279,7 @@ export function Downloads({ id }: { id: string }) {
 function Exchange({ data }: { data: Workspace }) {
   const approved = data.reports.filter(report => report.status === 'approved');
   return <>
-    <Heading title="HMIS exchange" text="Download approved CBC transcriptions for a mapped import into your HMIS." />
+    <Heading title="HMIS exchange" text="Download approved lab transcriptions for a mapped import into your HMIS." />
     <div className="exchange-info card"><div><FileBox size={22} /><div><h3>CSV import</h3><p>One row per test with the patient ID, original unit, printed range, and source checksum.</p></div></div>
       <div><Activity size={22} /><div><h3>FHIR R4 collection</h3><p>A DiagnosticReport and linked Observations with the original image attached. Use your vendor’s sandbox to validate mapping.</p></div></div></div>
     <section className="card"><div className="card-head"><div><h2>Ready to export</h2><p>Only approved reports appear here.</p></div></div>
@@ -287,7 +287,7 @@ function Exchange({ data }: { data: Workspace }) {
         <a className="button secondary" href="#inbox">Open inbox <ArrowRight size={16} /></a></div> :
         <ul className="export-list">{approved.map(report => <li key={report.id}><a href={reportLink(report.id)} className="file-link">
           <span className="sample-icon"><FileText size={19} /></span><span><strong>{data.patients.find(item => item.id === report.patientId)?.name}</strong>
-          <small>{report.patientId} · {displayDate(report.reportDate)}</small></span></a><Downloads id={report.id} /></li>)}</ul>}
+          <small>{report.patientId} · {report.panelName} · {displayDate(report.reportDate)}</small></span></a><Downloads id={report.id} /></li>)}</ul>}
     </section>
   </>;
 }
@@ -300,9 +300,13 @@ export function EventList({ events }: { events: { action: string; at: string; de
     </li>)}</ol>;
 }
 
-function UploadDialog({ patients, close, submit }: { patients: Patient[]; close: () => void; submit: (form: FormData) => Promise<void> }) {
+function UploadDialog({ data, close, submit }: { data: Workspace; close: () => void; submit: (form: FormData) => Promise<void> }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState('');
+  const panels = data.panels.filter(panel =>
+    [panel.name, panel.category, panel.template, panel.group].join(' ').toLowerCase().includes(query.trim().toLowerCase()));
   return <Dialog title="Upload a lab report" close={() => { if (!busy) close(); }}>
     <form className="dialog-form" onSubmit={async event => {
       event.preventDefault();
@@ -311,9 +315,19 @@ function UploadDialog({ patients, close, submit }: { patients: Patient[]; close:
       setBusy(true);
       try { await submit(form); } catch (err) { setError(message(err)); } finally { setBusy(false); }
     }}>
-      <p>Upload one synthetic CBC image. OCR will draft the rows for your review.</p>
+      <p>Upload one synthetic lab report image. OCR will draft the fields it recognizes.</p>
       <label>Patient<select name="patientId" required disabled={busy}><option value="">Select demo patient</option>
-        {patients.map(person => <option value={person.id} key={person.id}>{person.name} · {person.id}</option>)}</select></label>
+        {data.patients.map(person => <option value={person.id} key={person.id}>{person.name} · {person.id}</option>)}</select></label>
+      {data.panels.length > 0 && <>
+        <SearchBox label="Search lab tests or templates" value={query} change={value => { setQuery(value); setSelected(''); }} />
+        <label>Report type<select name="panelId" required value={selected} disabled={busy} onChange={event => setSelected(event.target.value)}>
+          <option value="">Select report type</option>
+          <option value="cbc">CBC · Built-in sample format</option>
+          {panels.map(panel => <option key={panel.id} value={panel.id}>
+            {[panel.name, panel.category, panel.template === panel.name ? '' : panel.template].filter(Boolean).join(' · ')}
+          </option>)}
+        </select><small>{query.trim() ? `${panels.length} matching catalog entries` : `${data.panels.length} catalog entries`}</small></label>
+      </>}
       <label>Report image<input name="image" type="file" required accept="image/png,image/jpeg" disabled={busy} /><small>JPEG or PNG, up to 4 MB</small></label>
       <label className="check-label"><input type="checkbox" name="synthetic" value="true" required disabled={busy} /> This file contains synthetic information only.</label>
       {error && <p role="alert" className="feedback error">{error}</p>}

@@ -181,6 +181,12 @@ label { font-size: .86rem; }
 .review-table thead th { font-size: .76rem; }
 .review-table th:nth-child(4) { width: 28%; }
 .review-table input { padding: 6px 5px; font-size: .8rem; }
+.catalog-review-table { min-width: 505px; }
+.catalog-review-table th:first-child { width: 25%; }
+.catalog-review-table th:nth-child(4) { width: 21%; }
+.catalog-review-table .section-row th { background: #f0f5f7; font-size: .78rem; }
+.omit-field { display: flex; align-items: center; gap: 5px; margin-top: 4px; color: var(--muted); font-size: .72rem; font-weight: 500; }
+.omit-field input { width: auto; margin: 0; }
 .needs-input { background: #fff8e8; border-color: #e2b768; }
 .review-note { padding: 13px; border-top: 1px solid var(--line); }
 .attestation { margin: 0 13px 12px; }

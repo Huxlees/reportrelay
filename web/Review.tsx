@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useState, type FormEvent } from 'react';
 import { ArrowLeft, Check, ChevronRight, FileImage, History, Maximize2, RefreshCw, Save, UploadCloud, XCircle } from 'lucide-react';
 import { api, ApiError, displayDate, isOpen, message, requestOcr, type Details, type Report, type Row, type Workspace } from './api';
 import { Badge, Dialog, Downloads, EventList, Heading } from './App';
@@ -52,15 +52,25 @@ export function Review({ id, workspace, refresh, notice }: Props) {
       <><RefreshCw size={22} className="spin" /><p>Loading report…</p></>}</div></>;
 
   const { report, flags } = details;
+  const definition = report.definition;
+  const panelName = definition?.name ?? 'CBC';
   const isEditable = isOpen(report.status);
   const source = report.sources.find(item => item.number === version) ?? report.sources.at(-1)!;
   const current = report.sources.at(-1)!;
   const sourceHref = '/api/reports/' + id + '/sources/' + source.number;
-  const uncertain = draft.rows.filter(row => !/^\d+(?:\.\d+)?$/.test(row.value.trim()) || !row.unit.trim()).length;
+  const uncertain = draft.rows.filter((row, index) => {
+    if (row.omitted) return false;
+    const field = definition?.fields[index];
+    if (!field) return !/^\d+(?:\.\d+)?$/.test(row.value.trim()) || !row.unit.trim();
+    if (!field.numeric) return !row.value.trim();
+    const unitKey = (unit: string) => unit.replace(/[µμ]/g, 'u');
+    return !/^(?:<=|>=|[<>≤≥])?\s*[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/.test(row.value.trim()) ||
+      (field.units.length > 0 && !field.units.some(unit => unitKey(unit) === unitKey(row.unit.trim())));
+  }).length;
   const selectedName = workspace.patients.find(item => item.id === report.patientId)?.name ?? report.patientId;
 
-  function setRow(index: number, field: keyof Omit<Row, 'code'>, value: string) {
-    setDraft(previous => previous && { ...previous, rows: previous.rows.map((row, i) => i === index ? { ...row, [field]: value } : row) });
+  function setRow(index: number, update: Partial<Omit<Row, 'code'>>) {
+    setDraft(previous => previous && { ...previous, rows: previous.rows.map((row, i) => i === index ? { ...row, ...update } : row) });
     setAttested(false);
   }
 
@@ -74,7 +84,7 @@ export function Review({ id, workspace, refresh, notice }: Props) {
 
   return <>
     <a className="back-link" href="#inbox"><ArrowLeft size={16} /> Report inbox</a>
-    <Heading title={selectedName + ' · CBC report'} text={report.patientId + ' · ' + current.name}
+    <Heading title={selectedName + ' · ' + panelName + ' report'} text={report.patientId + ' · ' + current.name}
       action={<div className="heading-actions"><Badge status={report.status} />{report.status === 'approved' && <Downloads id={id} />}</div>} />
     {error && <div role="alert" className="feedback error">{error}{conflict && <button className="plain" onClick={load}>Reload report</button>}</div>}
     {report.status === 'extraction_failed' && <div className="feedback caution">
@@ -86,7 +96,7 @@ export function Review({ id, workspace, refresh, notice }: Props) {
         <div className="card-head"><div><h2>Source image</h2><p>Check the patient, date, values, and units.</p></div>
           <a className="icon-button" href={sourceHref} target="_blank" rel="noreferrer" aria-label="Open full size source"><Maximize2 size={18} /></a></div>
         <div className="source-preview"><a href={sourceHref} target="_blank" rel="noreferrer">
-          <img src={sourceHref} alt={'Synthetic CBC source, version ' + source.number} /></a></div>
+          <img src={sourceHref} alt={'Synthetic ' + panelName + ' source, version ' + source.number} /></a></div>
         <div className="source-meta"><FileImage size={17} /><span>{source.name}</span>
           {report.sources.length > 1 ? <select aria-label="Source version" value={version} onChange={event => { setVersion(Number(event.target.value)); setAttested(false); }}>
             {report.sources.map(item => <option key={item.number} value={item.number}>Version {item.number}</option>)}
@@ -108,19 +118,37 @@ export function Review({ id, workspace, refresh, notice }: Props) {
                 {workspace.patients.map(patient => <option value={patient.id} key={patient.id}>{patient.name} · {patient.id}</option>)}</select></label>
               <label>Report date<input type="date" value={draft.reportDate} onChange={event => { setDraft({ ...draft, reportDate: event.target.value }); setAttested(false); }} /></label>
             </div>
-            <div className="table-scroll"><table className="review-table">
+            <div className="table-scroll"><table className={'review-table' + (definition ? ' catalog-review-table' : '')}>
               <thead><tr><th>Test</th><th>Value</th><th>Unit</th><th>Printed range</th><th>{isEditable ? 'Range unit' : 'Comparison'}</th></tr></thead>
-              <tbody>{draft.rows.map((row, index) => <tr key={row.code}>
-                <th scope="row"><abbr title={workspace.tests.find(test => test.code === row.code)?.name}>{row.code}</abbr></th>
-                {(['value', 'unit', 'range'] as const).map(field => <td key={field}>{isEditable ?
-                  <input value={row[field]} aria-label={row.code + ' ' + field} placeholder="—" inputMode={field === 'value' ? 'decimal' : 'text'}
-                    maxLength={field === 'value' ? 20 : field === 'unit' ? 32 : 64}
-                    className={field === 'value' && !row.value ? 'needs-input' : ''} onChange={event => setRow(index, field, event.target.value)} /> :
-                  <span>{row[field] || '—'}{field === 'range' && row.range && row.rangeUnit ? ' ' + row.rangeUnit : ''}</span>}</td>)}
-                <td>{isEditable ? <input value={row.rangeUnit} aria-label={row.code + ' range unit'} maxLength={32} placeholder="—"
-                  onChange={event => setRow(index, 'rangeUnit', event.target.value)} /> :
-                  <span className={'flag ' + flags[index].toLowerCase()}>{flags[index]}</span>}</td>
-              </tr>)}</tbody>
+              <tbody>{draft.rows.map((row, index) => {
+                const catalogField = definition?.fields[index];
+                const name = catalogField?.name ?? row.code;
+                const section = catalogField?.section;
+                return <Fragment key={row.code}>
+                  {section && section !== definition?.fields[index - 1]?.section &&
+                    <tr className="section-row"><th colSpan={5}>{section}</th></tr>}
+                  <tr>
+                    <th scope="row">{catalogField ? name : <abbr title={workspace.tests.find(test => test.code === row.code)?.name}>{row.code}</abbr>}
+                      {catalogField && isEditable && <label className="omit-field"><input type="checkbox" checked={!!row.omitted}
+                        aria-label={name + ' not on report'} onChange={event => setRow(index, { omitted: event.target.checked })} /> Not on report</label>}</th>
+                    {row.omitted ? <td colSpan={4}>Not on source report</td> : <>
+                      {(['value', 'unit', 'range'] as const).map(field => <td key={field}>{isEditable ?
+                        <input value={row[field]} aria-label={name + ' ' + field}
+                          placeholder={field === 'unit' ? catalogField?.units[0] || '—' : '—'}
+                          disabled={field === 'unit' && !!catalogField && catalogField.units.length === 0}
+                          title={field === 'unit' ? catalogField?.units.join(' / ') : undefined}
+                          inputMode={field === 'value' && !catalogField ? 'decimal' : 'text'}
+                          maxLength={field === 'value' ? (catalogField ? 250 : 20) : field === 'unit' ? 32 : 64}
+                          className={field === 'value' && !row.value ? 'needs-input' : ''}
+                          onChange={event => setRow(index, { [field]: event.target.value })} /> :
+                        <span>{row[field] || '—'}{field === 'range' && row.range && row.rangeUnit ? ' ' + row.rangeUnit : ''}</span>}</td>)}
+                      <td>{isEditable ? <input value={row.rangeUnit} aria-label={name + ' range unit'} maxLength={32} placeholder="—"
+                        onChange={event => setRow(index, { rangeUnit: event.target.value })} /> :
+                        <span className={'flag ' + flags[index].toLowerCase()}>{flags[index]}</span>}</td>
+                    </>}
+                  </tr>
+                </Fragment>;
+              })}</tbody>
             </table></div>
             <label className="review-note">Review note<textarea maxLength={500} rows={2} value={draft.note}
               placeholder="Optional note about corrections" onChange={event => setDraft({ ...draft, note: event.target.value })} /></label>

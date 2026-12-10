@@ -17,6 +17,7 @@ Each row summarizes a filled prompt in [task_templates](task_templates). Use [ta
 | T11 Document | Write setup, architecture, healthcare rationale, client migration guide, judge script, and evidence pack. | A reviewer can run the demo, complete the verification path, and explain exactly what must happen before a vendor pilot. |
 | T12 Ship | Make clean restart artifacts, create Git history, publish via a connected account, and deploy a public synthetic demo. | Verify the checked-out release and public URL. Mark any account-dependent actions as pending until actually completed. |
 | T13 Automate | Configure GitHub Actions for locked dependencies, build, browser suite, and release packaging. | Pull-request checks run from an empty database, fail on regressions, and retain useful artifacts on failure. |
+| T14 Extend lab intake | Import a local HMIS lab catalog, allow staff to choose a panel, and reuse the review, timeline, and exchange workflow for its fields. | Catalog sections and units appear in review. Age variants share a field. Missing and ambiguous results require review. Approved text and quantity values reach CSV and FHIR. Existing CBC behavior passes its regression tests. |
 
 ## Definition of done
 

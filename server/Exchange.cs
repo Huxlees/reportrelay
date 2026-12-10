@@ -7,24 +7,26 @@ public static class Exchange
 {
     private const string SourceSystem = "https://reportrelay.example/identifiers/report";
     private const string PatientSystem = "https://reportrelay.example/identifiers/demo-patient";
+    private const string CatalogSystem = "https://reportrelay.example/codes";
 
     public static byte[] Csv(Report report)
     {
         var csv = new StringBuilder("report_id,patient_id,report_date,approved_at,test_code,test_name,value,unit,printed_range,range_unit,range_flag,source_sha256\r\n");
-        foreach (var row in report.Rows)
+        foreach (var row in report.Rows.Where(row => !row.Omitted))
         {
             var fields = new[] { report.Id.ToString(), report.PatientId, report.ReportDate, report.ApprovedAt!.Value.ToString("O"),
-                row.Code, Panel.Tests.Single(test => test.Code == row.Code).Name, row.Value, row.Unit,
-                row.Range, row.RangeUnit, Panel.Flag(row), report.Sources[^1].Sha256 };
-            csv.AppendJoin(',', fields.Select(Quote)).Append("\r\n");
+                row.Code, Panel.Label(row.Code, report.Definition), row.Value, row.Unit,
+                row.Range, row.RangeUnit, Panel.Flag(row, report.Definition), report.Sources[^1].Sha256 };
+            var numeric = Panel.ResultQuantity(row, report.Definition) is not null;
+            csv.AppendJoin(',', fields.Select((value, index) => Quote(value, numeric && index == 6))).Append("\r\n");
         }
         return Encoding.UTF8.GetBytes(csv.ToString());
     }
 
-    private static string Quote(string value)
+    private static string Quote(string value, bool numeric)
     {
         var trimmed = value.TrimStart();
-        if (trimmed.Length > 0 && "=+-@".Contains(trimmed[0])) value = "'" + value;
+        if (!numeric && trimmed.Length > 0 && "=+-@".Contains(trimmed[0])) value = "'" + value;
         return "\"" + value.Replace("\"", "\"\"") + "\"";
     }
 
@@ -33,24 +35,30 @@ public static class Exchange
         var source = report.Sources[^1];
         var patient = Panel.Patients.Single(item => item.Id == report.PatientId);
         var subject = new { type = "Patient", identifier = new { system = PatientSystem, value = patient.Id }, display = patient.Name };
-        var observations = report.Rows.Select((row, index) =>
+        var observations = report.Rows.Select((row, index) => (row, index)).Where(item => !item.row.Omitted).Select(item =>
         {
+            var (row, index) = item;
             var guid = ObservationId(report.Id, index);
-            var name = Panel.Tests.Single(test => test.Code == row.Code).Name;
-            var bounds = Panel.Bounds(row);
-            var flag = Panel.Flag(row);
+            var flag = Panel.Flag(row, report.Definition);
             var fields = new Dictionary<string, object?>
             {
                 ["resourceType"] = "Observation",
                 ["id"] = guid.ToString(),
                 ["status"] = "final",
                 ["category"] = new[] { LabCategory() },
-                ["code"] = new { text = name },
+                ["code"] = LabCode(Panel.Label(row.Code, report.Definition), "lab-field", report.Definition is null ? null : row.Code),
                 ["subject"] = subject,
-                ["effectiveDateTime"] = report.ReportDate,
-                ["valueQuantity"] = new { value = Panel.Number(row.Value)!.Value, unit = row.Unit }
+                ["effectiveDateTime"] = report.ReportDate
             };
-            if (bounds is { } interval)
+            if (Panel.ResultQuantity(row, report.Definition) is { } quantity)
+            {
+                var measurement = new Dictionary<string, object> { ["value"] = quantity.Value };
+                if (row.Unit.Length > 0) measurement["unit"] = row.Unit;
+                if (quantity.Comparator is { } comparator) measurement["comparator"] = comparator;
+                fields["valueQuantity"] = measurement;
+            }
+            else fields["valueString"] = row.Value;
+            if (flag != "Unavailable" && Panel.Bounds(row, report.Definition) is { } interval)
             {
                 fields["referenceRange"] = new[] { new
                 {
@@ -74,7 +82,7 @@ public static class Exchange
             resourceType = "DiagnosticReport", id = report.Id.ToString(),
             identifier = new[] { new { system = SourceSystem, value = report.Id.ToString() } },
             status = "final", category = new[] { LabCategory() },
-            code = new { text = "CBC (external report transcription)" },
+            code = LabCode((report.Definition?.Name ?? "CBC") + " (external report transcription)", "lab-panel", report.Definition?.Id),
             subject, effectiveDateTime = report.ReportDate, issued = report.ApprovedAt,
             result = observations.Select(entry => new { reference = entry.fullUrl }),
             presentedForm = new[] { new { contentType = source.Mime, data = Convert.ToBase64String(bytes), title = source.Name } }
@@ -86,7 +94,7 @@ public static class Exchange
 
     private static Guid ObservationId(Guid report, int index)
     {
-        // Six stable child IDs derived from the parent and fixed, ordered CBC panel.
+        // Derive stable child IDs from the original order, including skipped positions.
         var bytes = report.ToByteArray();
         bytes[15] ^= (byte)(index + 1);
         return new Guid(bytes);
@@ -96,4 +104,8 @@ public static class Exchange
     {
         coding = new[] { new { system = "http://terminology.hl7.org/CodeSystem/observation-category", code = "laboratory" } }
     };
+
+    private static object LabCode(string text, string kind, string? code) => code is null
+        ? new { text }
+        : new { text, coding = new[] { new { system = $"{CatalogSystem}/{kind}", code } } };
 }

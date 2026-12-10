@@ -2,7 +2,7 @@
 
 **Turn external lab report photos into verified, searchable patient results.**
 
-ReportRelay is a complete synthetic demonstration of the CBC intake workflow. Staff select a demo patient, run local OCR, inspect the source photo beside the transcription, save corrections, and explicitly approve the record. Approved results appear in the patient timeline and can be exported for a mapped HMIS import.
+ReportRelay demonstrates verified lab report intake with synthetic reports and patients. Staff select a patient and report type, run local OCR, inspect the source photo beside the transcription, save corrections, and explicitly approve the record. Approved results appear in the patient timeline and can be exported for a mapped HMIS import.
 
 ## Live demo
 
@@ -31,7 +31,22 @@ Open [http://127.0.0.1:5077](http://127.0.0.1:5077). The first request starts an
 4. Load and approve **Riverbend CBC** to demonstrate the alternate layout and an outside-range value.
 5. Find the approved values in **Patient timeline**. Download a CSV or FHIR R4 collection from **HMIS exchange**. Inspect the approval history and original photo.
 
-The supported release handles one JPEG or PNG page, English printed CBCs in the two synthetic layouts, and six CBC result types. The range label compares a result with the interval printed on its own report. Demo output is for workflow testing and uses synthetic records.
+The bundled workflow handles one JPEG or PNG page and exercises six CBC results across two synthetic layouts. The range label compares a result with the interval printed on its own report. Demo output uses synthetic records for workflow testing.
+
+## Use a local HMIS lab catalog
+
+Set the following environment variable in the same terminal before running `npm run serve`. Restart ReportRelay after replacing the catalog. Keep the HMIS file outside the repository and configure it only on the intended local instance.
+
+```powershell
+$env:Relay__CatalogPath = 'D:\private\lab-catalog.tsv'
+npm run serve
+```
+
+Accepted formats are a tab-separated export with headers or a JSON object containing a `LabTests` array with the same column names. Use a `TestName` or `TemplateType`, `SubTestName`, `OrderNo`, `Unit`, and `RowType`. Include `labgroup` and `labsubgroup` to organize report types. Rows with type `0` are results. Types `1` and `2` are section headings. Matching rows with different age or reference ranges share one review field. Fields without labels are skipped. Catalog reference bounds can indicate a numeric field. Only ranges verified against the report are used in comparisons.
+
+Choose **Upload a photo**, select a demo patient, and search the report type by test, category, or template. Include legible results and use **Not on report** for genuinely absent fields. Review exact-label OCR drafts against the source and transcribe missing values manually. OCR accuracy depends on each report layout. The lab catalog does not supply radiology image interpretation or a narrative radiology workflow.
+
+For HMIS integration, map the CSV's `test_code` and `test_name` to your vendor's test identifiers in a sandbox. Imported field codes are derived from panel identity, field label, and order. They remain stable while those inputs stay the same. See [client rollout](HEALTHCARE_AND_HMIS.md) for the other mapping and validation steps.
 
 ## Verify
 

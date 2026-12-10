@@ -40,6 +40,12 @@ Build log dated 9 December 2026. Codex worked from the participant's healthcare 
 | Docker forwarded the port before the .NET health endpoint was ready, and curl encountered a connection reset. | Retry startup connection errors and print container logs on failures. | [Passing hosted run](https://github.com/Huxlees/reportrelay/actions/runs/48326004620). |
 | On free hosting, synchronous OCR held the connection open for about 14–16 seconds. Render also logged 401 responses when an existing browser tab used an expired workspace. | Start OCR as a workspace-scoped background job. Poll with short requests and retry dropped status checks. Renew an expired session before submitting OCR. | [Passing CI](https://github.com/Huxlees/reportrelay/actions/runs/48494996759) covers queuing, workspace isolation, a dropped poll, and session renewal. On Render the OCR job was accepted in 0.94 s and finished in about 18 s. Verified approval, CSV and FHIR R4, and opened the processed sample in the browser. |
 
+## T14 catalog verification
+
+- TypeScript check, Vite build, and .NET warnings-as-errors build passed. All eight Playwright tests passed on pinned Chromium. The catalog test exercises real OCR, repeated labels, manual text entry, explicit omission, the timeline, and both approved exports.
+- The initial mobile test attempted intake without choosing a report type. The test now selects CBC explicitly when a catalog is configured. The mixed-panel fixture also prints its manual-entry fields on the source so reviewers can verify them.
+- A private local import accepted 1,004 rows with 278 selectable panels and 727 labeled result fields. Three unlabeled rows and four groups without a labeled result were skipped. Generated LFT and KFT images matched all 16 expected values and units before review. Both reports were approved and exported to CSV and FHIR R4. OCR accuracy on client layouts and actual vendor imports remain unmeasured.
+
 ## Competition status
 
 The [official challenge](https://www.geeksforgeeks.org/build-with-codex-access-code) calls for a public GitHub repository with history and AGENTS.md, evidence across eight stages, and a live URL or runnable release. The submission window is one month from workshop attendance.
